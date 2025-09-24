@@ -54,6 +54,7 @@
 #include <functional>
 #include <iterator>
 #include <memory>
+#include <optional>
 #include <ranges>
 #include <regex>
 #include <stdexcept>
@@ -121,20 +122,20 @@ static constexpr auto sensorTypes = std::to_array<
     {"MAX34451", I2CDeviceType{"max34451", true}},
     {"MP2856", I2CDeviceType{"mp2856", true}},
     {"MP2857", I2CDeviceType{"mp2857", true}},
-    {"MP2869", I2CDeviceType{"mp2869", true}},
-    {"MP2925", I2CDeviceType{"mp2925", true}},
-    {"MP2929", I2CDeviceType{"mp2929", true}},
-    {"MP2971", I2CDeviceType{"mp2971", true}},
-    {"MP2973", I2CDeviceType{"mp2973", true}},
-    {"MP2975", I2CDeviceType{"mp2975", true}},
+    {"MP2869", I2CDeviceType{"mp2869", true, true}},
+    {"MP2925", I2CDeviceType{"mp2925", true, true}},
+    {"MP2929", I2CDeviceType{"mp2929", true, true}},
+    {"MP2971", I2CDeviceType{"mp2971", true, true}},
+    {"MP2973", I2CDeviceType{"mp2973", true, true}},
+    {"MP2975", I2CDeviceType{"mp2975", true, true}},
     {"MP2993", I2CDeviceType{"mp2993", true}},
     {"MP5023", I2CDeviceType{"mp5023", true}},
     {"MP5926", I2CDeviceType{"mp5926", true}},
     {"MP5990", I2CDeviceType{"mp5990", true}},
-    {"MP5998", I2CDeviceType{"mp5998", true}},
-    {"MP9945", I2CDeviceType{"mp9945", true}},
-    {"MP29612", I2CDeviceType{"mp29612", true}},
-    {"MPQ8785", I2CDeviceType{"mpq8785", true}},
+    {"MP5998", I2CDeviceType{"mp5998", true, true}},
+    {"MP9945", I2CDeviceType{"mp9945", true, true}},
+    {"MP29612", I2CDeviceType{"mp29612", true, true}},
+    {"MPQ8785", I2CDeviceType{"mpq8785", true, true}},
     {"NCP4200", I2CDeviceType{"ncp4200", true}},
     {"PLI1209BC", I2CDeviceType{"pli1209bc", true}},
     {"pmbus", I2CDeviceType{"pmbus", true}},
@@ -176,6 +177,17 @@ struct DevParams
     unsigned int matchIndex = 0;
     std::string_view matchRegEx;
     std::string_view nameRegEx;
+};
+
+struct FwUpdateEntry
+{
+    boost::container::flat_set<std::string> sensorNames;
+    std::string psuName;
+    boost::container::flat_set<sdbusplus::object_path> activatingSwPaths;
+    bool deferred = false;
+    std::optional<std::chrono::steady_clock::time_point> waitUntil;
+    // Set when the first Activation is read or signaled, or the updater exits
+    bool activationChecked = false;
 };
 
 static boost::container::flat_map<std::string, std::shared_ptr<PSUSensor>>
@@ -236,6 +248,30 @@ constexpr static auto devParamMap =
         {{DevTypes::HWMON, {1, R"(\w\d+_input$)", "([A-Za-z]+)[0-9]*_"}},
          {DevTypes::IIO,
           {2, R"(\w+_(raw|input)$)", "^(in|out)_([A-Za-z]+)[0-9]*_"}}});
+
+static boost::container::flat_map<sdbusplus::object_path, std::string>
+    swPathToConfigPath;
+static boost::container::flat_map<std::string, FwUpdateEntry>
+    firmwareUpdateStates;
+// Activation that arrives before the association
+static boost::container::flat_map<sdbusplus::object_path, bool>
+    pendingActivations;
+static bool fwUpdateStateChecked = false;
+static std::function<void(boost::container::flat_set<std::string>&&, bool)>
+    rescanDeferred;
+static boost::asio::steady_timer* fwWaitTimer = nullptr;
+static constexpr auto fwWaitTimeout = std::chrono::seconds(60);
+
+namespace software
+{
+const static constexpr char* i2cVrBusName =
+    "xyz.openbmc_project.Software.I2CVR";
+const static constexpr char* path = "/xyz/openbmc_project/software";
+const static constexpr char* activationInterface =
+    "xyz.openbmc_project.Software.Activation";
+const static constexpr char* activationProperty = "Activation";
+const static constexpr char* configuredBy = "configured_by";
+} // namespace software
 
 // Function CheckEvent will check each attribute from eventMatch table in the
 // sysfs. If the attributes exists in sysfs, then store the complete path
@@ -365,16 +401,408 @@ static void checkPWMSensor(
         name, pwmPathStr, dbusConnection, objectServer, objPath, "PSU");
 }
 
+static bool canProbe(const FwUpdateEntry& state)
+{
+    return fwUpdateStateChecked && state.activatingSwPaths.empty() &&
+           (state.activationChecked || !state.waitUntil ||
+            std::chrono::steady_clock::now() >= *state.waitUntil);
+}
+
+static void resumeDeferredDevices()
+{
+    if (!rescanDeferred)
+    {
+        return;
+    }
+    boost::container::flat_set<std::string> createPaths;
+    bool activate = false;
+    for (auto& [configPath, state] : firmwareUpdateStates)
+    {
+        if (!state.deferred || !canProbe(state))
+        {
+            continue;
+        }
+        if (!state.activationChecked && state.waitUntil)
+        {
+            lg2::warning(
+                "Timed out waiting for firmware update state of '{PATH}'",
+                "PATH", configPath);
+        }
+        state.deferred = false;
+        // Activate existing sensors, or create them on the first probe
+        if (state.sensorNames.empty())
+        {
+            createPaths.insert(configPath);
+        }
+        else
+        {
+            activate = true;
+        }
+    }
+    if (activate)
+    {
+        rescanDeferred({}, true);
+    }
+    if (!createPaths.empty())
+    {
+        rescanDeferred(std::move(createPaths), false);
+    }
+}
+
+static void armFwWaitTimer()
+{
+    if (fwWaitTimer == nullptr)
+    {
+        return;
+    }
+    auto now = std::chrono::steady_clock::now();
+    std::optional<std::chrono::steady_clock::time_point> next;
+    for (const auto& [configPath, state] : firmwareUpdateStates)
+    {
+        if (!state.activationChecked && state.waitUntil &&
+            *state.waitUntil > now && (!next || *state.waitUntil < *next))
+        {
+            next = state.waitUntil;
+        }
+    }
+    if (!next)
+    {
+        return;
+    }
+    fwWaitTimer->expires_at(*next);
+    fwWaitTimer->async_wait([](const boost::system::error_code& ec) {
+        if (ec)
+        {
+            return;
+        }
+        resumeDeferredDevices();
+        armFwWaitTimer();
+    });
+}
+
+static void handleFirmwareUpdate(const std::string& path,
+                                 const sdbusplus::object_path& swPath,
+                                 bool activating)
+{
+    auto& fwUpdateState = firmwareUpdateStates[path];
+    bool wasActivating = !fwUpdateState.activatingSwPaths.empty();
+    if (activating)
+    {
+        fwUpdateState.activatingSwPaths.insert(swPath);
+    }
+    else
+    {
+        fwUpdateState.activatingSwPaths.erase(swPath);
+    }
+    activating = !fwUpdateState.activatingSwPaths.empty();
+    if (wasActivating == activating)
+    {
+        return;
+    }
+
+    for (const auto& sensorName : fwUpdateState.sensorNames)
+    {
+        auto sensorIt = sensors.find(sensorName);
+        if (sensorIt != sensors.end() && sensorIt->second != nullptr)
+        {
+            sensorIt->second->setSkipRead(activating);
+        }
+    }
+
+    if (!fwUpdateState.psuName.empty())
+    {
+        auto eventIt =
+            combineEvents.find(fwUpdateState.psuName + "OperationalStatus");
+        if (eventIt != combineEvents.end() && eventIt->second != nullptr)
+        {
+            eventIt->second->setSkipRead(activating);
+        }
+    }
+
+    if (!activating && fwUpdateState.deferred)
+    {
+        resumeDeferredDevices();
+    }
+}
+
+static void updateFwActivation(const sdbusplus::object_path& swPath,
+                               const BasicVariantType& activation)
+{
+    const auto* value = std::get_if<std::string>(&activation);
+    if (value == nullptr)
+    {
+        return;
+    }
+    bool activating = value->ends_with(".Activating") ||
+                      value->ends_with(".NotReady");
+    auto swIt = swPathToConfigPath.find(swPath);
+    if (swIt == swPathToConfigPath.end())
+    {
+        pendingActivations[swPath] = activating;
+        return;
+    }
+    firmwareUpdateStates[swIt->second].activationChecked = true;
+    handleFirmwareUpdate(swIt->second, swPath, activating);
+}
+
+static void parseFwAssociations(const sdbusplus::object_path& swPath,
+                                const SensorBaseConfigMap& properties)
+{
+    auto assocIt = properties.find("Associations");
+    if (assocIt == properties.end())
+    {
+        return;
+    }
+    const auto* assocs =
+        std::get_if<std::vector<Association>>(&assocIt->second);
+    if (assocs == nullptr)
+    {
+        return;
+    }
+    for (const auto& [forward, reverse, endpoint] : *assocs)
+    {
+        if (forward == software::configuredBy)
+        {
+            swPathToConfigPath[swPath] = endpoint;
+            auto pendingIt = pendingActivations.find(swPath);
+            if (pendingIt != pendingActivations.end())
+            {
+                bool activating = pendingIt->second;
+                pendingActivations.erase(pendingIt);
+                firmwareUpdateStates[endpoint].activationChecked = true;
+                handleFirmwareUpdate(endpoint, swPath, activating);
+            }
+            return;
+        }
+    }
+}
+
+static void parseFwInterfaces(const sdbusplus::object_path& swPath,
+                              const SensorData& interfaces)
+{
+    auto assocIt = interfaces.find(association::interface);
+    if (assocIt != interfaces.end())
+    {
+        parseFwAssociations(swPath, assocIt->second);
+    }
+
+    auto actIntfIt = interfaces.find(software::activationInterface);
+    if (actIntfIt != interfaces.end())
+    {
+        auto actIt = actIntfIt->second.find(software::activationProperty);
+        if (actIt != actIntfIt->second.end())
+        {
+            updateFwActivation(swPath, actIt->second);
+        }
+    }
+}
+
+static void processFwActivation(sdbusplus::message_t& message)
+{
+    std::string interface;
+    SensorBaseConfigMap values;
+    message.read(interface, values);
+
+    auto actIt = values.find(software::activationProperty);
+    if (actIt != values.end())
+    {
+        updateFwActivation(sdbusplus::object_path(message.get_path()),
+                           actIt->second);
+    }
+}
+
+static void processFwInterfacesAdded(sdbusplus::message_t& message)
+{
+    sdbusplus::object_path swPath;
+    SensorData interfaces;
+    message.read(swPath, interfaces);
+    parseFwInterfaces(swPath, interfaces);
+    resumeDeferredDevices();
+}
+
+static void processFwInterfacesRemoved(sdbusplus::message_t& message)
+{
+    sdbusplus::object_path swPath;
+    std::vector<std::string> interfaces;
+    message.read(swPath, interfaces);
+
+    // Only the removal of the Activation interface ends the software object
+    if (std::ranges::find(interfaces, software::activationInterface) ==
+        interfaces.end())
+    {
+        return;
+    }
+
+    pendingActivations.erase(swPath);
+    auto swIt = swPathToConfigPath.find(swPath);
+    if (swIt != swPathToConfigPath.end())
+    {
+        handleFirmwareUpdate(swIt->second, swPath, false);
+        swPathToConfigPath.erase(swIt);
+    }
+}
+
+// Resume if the I2C-VR updater exits mid-update
+static void processFwNameOwnerChanged(sdbusplus::message_t& /*message*/)
+{
+    for (const auto& [swPath, configPath] : swPathToConfigPath)
+    {
+        handleFirmwareUpdate(configPath, swPath, false);
+    }
+    swPathToConfigPath.clear();
+    pendingActivations.clear();
+    for (auto& [configPath, state] : firmwareUpdateStates)
+    {
+        state.activationChecked = true;
+    }
+    resumeDeferredDevices();
+}
+
+static void setupFirmwareUpdateMatch(
+    const std::shared_ptr<sdbusplus::asio::connection>& conn,
+    std::vector<std::unique_ptr<sdbusplus::match>>& matches,
+    boost::asio::steady_timer& waitTimer,
+    std::function<void(boost::container::flat_set<std::string>&&, bool)>&&
+        rescan)
+{
+    rescanDeferred = std::move(rescan);
+    fwWaitTimer = &waitTimer;
+    using namespace sdbusplus::bus::match::rules;
+    matches.emplace_back(std::make_unique<sdbusplus::match>(
+        static_cast<sdbusplus::bus_t&>(*conn),
+        propertiesChangedNamespace(software::path,
+                                   software::activationInterface) +
+            sender(software::i2cVrBusName),
+        processFwActivation));
+
+    matches.emplace_back(std::make_unique<sdbusplus::match>(
+        static_cast<sdbusplus::bus_t&>(*conn),
+        interfacesAdded() + path_namespace(software::path) +
+            sender(software::i2cVrBusName),
+        processFwInterfacesAdded));
+
+    matches.emplace_back(std::make_unique<sdbusplus::match>(
+        static_cast<sdbusplus::bus_t&>(*conn),
+        interfacesRemoved() + path_namespace(software::path) +
+            sender(software::i2cVrBusName),
+        processFwInterfacesRemoved));
+
+    matches.emplace_back(std::make_unique<sdbusplus::match>(
+        static_cast<sdbusplus::bus_t&>(*conn),
+        nameOwnerChanged(software::i2cVrBusName) + argN(2, ""),
+        processFwNameOwnerChanged));
+}
+
+static void checkInitialFwUpdateState(
+    const std::shared_ptr<sdbusplus::asio::connection>& conn,
+    size_t retries = 2)
+{
+    conn->async_method_call(
+        [conn, retries](const boost::system::error_code& ec,
+                        const ManagedObjectType& objects) {
+            // The updater does not serve D-Bus while it writes to a device
+            if (ec == boost::system::errc::timed_out && retries != 0U)
+            {
+                lg2::warning("Timed out getting firmware update state, retry");
+                checkInitialFwUpdateState(conn, retries - 1);
+                return;
+            }
+            if (ec == boost::system::errc::timed_out)
+            {
+                lg2::error("Failed to get firmware update state");
+            }
+            else if (!ec)
+            {
+                for (const auto& [swPath, interfaces] : objects)
+                {
+                    parseFwInterfaces(swPath, interfaces);
+                }
+            }
+            fwUpdateStateChecked = true;
+            for (const auto& [configPath, state] : firmwareUpdateStates)
+            {
+                if (state.deferred && !state.activatingSwPaths.empty())
+                {
+                    lg2::info("Defer '{PATH}' during firmware update", "PATH",
+                              configPath);
+                }
+            }
+            resumeDeferredDevices();
+        },
+        software::i2cVrBusName, software::path,
+        "org.freedesktop.DBus.ObjectManager", "GetManagedObjects");
+}
+
+static bool isDeviceActive(const FwUpdateEntry& fwUpdateState)
+{
+    return !fwUpdateState.sensorNames.empty() &&
+           std::ranges::all_of(
+               fwUpdateState.sensorNames, [](const std::string& name) {
+                   auto it = sensors.find(name);
+                   return it != sensors.end() && it->second != nullptr &&
+                          it->second->isActive();
+               });
+}
+
+// Don't probe a device that may be under a firmware update, as the driver
+// probe also issues PMBus commands.
+static bool deferWhileUpdating(const std::string& configPath,
+                               const SensorData& configData)
+{
+    for (const auto& [type, dt] : sensorTypes)
+    {
+        if (dt.pauseOnUpdate && configData.contains(configInterfaceName(type)))
+        {
+            auto& state = firmwareUpdateStates[configPath];
+            if (!state.activationChecked && !state.waitUntil &&
+                configData.contains(
+                    configInterfaceName(type) + ".FirmwareInfo"))
+            {
+                state.waitUntil =
+                    std::chrono::steady_clock::now() + fwWaitTimeout;
+                armFwWaitTimer();
+            }
+            if (canProbe(state))
+            {
+                return false;
+            }
+            if (!state.deferred && !isDeviceActive(state))
+            {
+                state.deferred = true;
+                if (!state.activatingSwPaths.empty())
+                {
+                    lg2::info("Defer '{PATH}' during firmware update", "PATH",
+                              configPath);
+                }
+            }
+            return true;
+        }
+    }
+    return false;
+}
+
 static void createSensorsCallback(
     boost::asio::io_context& io, sdbusplus::asio::object_server& objectServer,
     std::shared_ptr<sdbusplus::asio::connection>& dbusConnection,
-    const ManagedObjectType& sensorConfigs,
+    ManagedObjectType& sensorConfigs,
     const std::shared_ptr<boost::container::flat_set<std::string>>&
         sensorsChanged,
     bool activateOnly)
 {
     int numCreated = 0;
     bool firstScan = sensorsChanged == nullptr;
+
+    for (auto it = sensorConfigs.begin(); it != sensorConfigs.end();)
+    {
+        if (deferWhileUpdating(it->first, it->second))
+        {
+            it = sensorConfigs.erase(it);
+        }
+        else
+        {
+            ++it;
+        }
+    }
 
     auto devices = instantiateDevices(sensorConfigs, sensors, sensorTypes);
 
@@ -463,6 +891,7 @@ static void createSensorsCallback(
         const SensorData* sensorData = nullptr;
         const std::string* interfacePath = nullptr;
         std::string sensorType;
+        bool pauseOnUpdate = false;
         size_t thresholdConfSize = 0;
 
         for (const auto& [path, cfgData] : sensorConfigs)
@@ -475,6 +904,7 @@ static void createSensorsCallback(
                 {
                     baseConfig = &sensorBase->second;
                     sensorType = type;
+                    pauseOnUpdate = dt.pauseOnUpdate;
                     break;
                 }
             }
@@ -574,11 +1004,11 @@ static void createSensorsCallback(
         if (!firstScan)
         {
             std::string psuNameStr = "/" + escapeName(*psuName);
-            auto it =
-                std::find_if(sensorsChanged->begin(), sensorsChanged->end(),
-                             [psuNameStr](std::string& s) {
-                                 return s.ends_with(psuNameStr);
-                             });
+            auto it = std::find_if(
+                sensorsChanged->begin(), sensorsChanged->end(),
+                [interfacePath, &psuNameStr](const std::string& s) {
+                    return s == *interfacePath || s.ends_with(psuNameStr);
+                });
 
             if (it == sensorsChanged->end())
             {
@@ -601,6 +1031,13 @@ static void createSensorsCallback(
                 escapeName(std::get<std::string>(findPSUName->second)));
             findPSUName = baseConfig->find("Name" + std::to_string(i++));
         } while (findPSUName != baseConfig->end());
+
+        FwUpdateEntry* fwUpdateState = nullptr;
+        if (pauseOnUpdate)
+        {
+            fwUpdateState = &firmwareUpdateStates[*interfacePath];
+            fwUpdateState->psuName = *psuName;
+        }
 
         std::vector<std::filesystem::path> sensorPaths;
         const auto* param = std::find_if(
@@ -1122,6 +1559,11 @@ static void createSensorsCallback(
                     readState, sensorUnits, factor, maxReading, minReading,
                     sensorOffset, labelHead, thresholdConfSize, pollRate,
                     i2cDev);
+
+                if (fwUpdateState != nullptr)
+                {
+                    fwUpdateState->sensorNames.insert(sensorName);
+                }
                 sensors[sensorName]->setupRead();
                 ++numCreated;
                 lg2::debug("Created '{NUM}' sensors so far", "NUM", numCreated);
@@ -1220,7 +1662,7 @@ void createSensors(
 {
     auto getter = std::make_shared<GetSensorConfiguration>(
         dbusConnection, [&io, &objectServer, &dbusConnection, sensorsChanged,
-                         activateOnly](const ManagedObjectType& sensorConfigs) {
+                         activateOnly](ManagedObjectType& sensorConfigs) {
             createSensorsCallback(io, objectServer, dbusConnection,
                                   sensorConfigs, sensorsChanged, activateOnly);
         });
@@ -1367,6 +1809,22 @@ int main()
         cpuPresenceHandler));
 
     getPresentCpus(systemBus);
+
+    boost::asio::steady_timer waitTimer(io);
+    setupFirmwareUpdateMatch(
+        systemBus, matches, waitTimer,
+        [&](boost::container::flat_set<std::string>&& configPaths,
+            bool activateOnly) {
+            std::shared_ptr<boost::container::flat_set<std::string>> changed;
+            if (!activateOnly)
+            {
+                changed =
+                    std::make_shared<boost::container::flat_set<std::string>>(
+                        std::move(configPaths));
+            }
+            createSensors(io, objectServer, systemBus, changed, activateOnly);
+        });
+    checkInitialFwUpdateState(systemBus);
 
     setupManufacturingModeMatch(*systemBus);
     io.run();
