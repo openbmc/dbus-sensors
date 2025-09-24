@@ -120,6 +120,24 @@ PSUCombineEvent::~PSUCombineEvent()
     objServer.remove_interface(eventInterface);
 }
 
+void PSUCombineEvent::setSkipRead(bool skip)
+{
+    for (auto& [psuName, subEvents] : events)
+    {
+        for (auto& subEventPtr : subEvents)
+        {
+            if (skip)
+            {
+                subEventPtr->stopRead();
+            }
+            else
+            {
+                subEventPtr->startRead();
+            }
+        }
+    }
+}
+
 static boost::container::flat_map<std::string,
                                   std::pair<std::string, std::string>>
     logID = {
@@ -190,6 +208,11 @@ PSUSubEvent::~PSUSubEvent()
 
 void PSUSubEvent::setupRead()
 {
+    if (stopped)
+    {
+        return;
+    }
+
     if (!readingStateGood(readState))
     {
         // Deassert the event
@@ -213,6 +236,11 @@ void PSUSubEvent::handleResponse(const boost::system::error_code& err,
 
     if ((err == boost::system::errc::bad_file_descriptor) ||
         (err == boost::asio::error::misc_errors::not_found))
+    {
+        return;
+    }
+
+    if (stopped)
     {
         return;
     }
@@ -279,6 +307,22 @@ void PSUSubEvent::restartRead()
     waitTimer.expires_after(std::chrono::milliseconds(eventPollMs));
     waitTimer.async_wait(
         std::bind_front(&PSUSubEvent::handleTimeout, weak_from_this()));
+}
+
+void PSUSubEvent::stopRead()
+{
+    stopped = true;
+    waitTimer.cancel();
+}
+
+void PSUSubEvent::startRead()
+{
+    if (!stopped)
+    {
+        return;
+    }
+    stopped = false;
+    restartRead();
 }
 
 // Any of the sub events of one event is asserted, then the event will be
