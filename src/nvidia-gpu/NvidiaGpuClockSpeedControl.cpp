@@ -34,6 +34,8 @@
 
 static constexpr const char* controlClockSpeedIfaceName =
     "xyz.openbmc_project.Control.OperatingClockSpeed";
+static constexpr const char* controlResetToDefaultIfaceName =
+    "xyz.openbmc_project.Control.ResetToDefault";
 static constexpr const char* controlClockSpeedPrefix =
     "/xyz/openbmc_project/control/operatingclockspeed/";
 
@@ -63,6 +65,19 @@ NvidiaGpuClockSpeedControl::NvidiaGpuClockSpeedControl(
     {
         lg2::error("Failed to encode clock limit request for {NAME}: rc={RC}",
                    "NAME", name, "RC", rc);
+    }
+
+    const int resetRc = gpu::encodeSetClockLimitRequest(
+        0, gpu::ClockType::GRAPHICS_CLOCK, gpu::ClockLimitFlag::CLEAR, 0, 0,
+        resetRequestBuffer);
+    if (resetRc == 0)
+    {
+        resetEncoded = true;
+    }
+    else
+    {
+        lg2::error("Failed to encode clock limit reset for {NAME}: rc={RC}",
+                   "NAME", name, "RC", resetRc);
     }
 
     const sdbusplus::object_path inventoryPath = inventoryPrefix / name;
@@ -109,12 +124,28 @@ NvidiaGpuClockSpeedControl::NvidiaGpuClockSpeedControl(
             "Error initializing OperatingClockSpeed interface for {NAME}, eid={EID}",
             "NAME", name, "EID", eid);
     }
+
+    controlResetToDefaultInterface =
+        objectServer.add_interface(objPath.str, controlResetToDefaultIfaceName);
+    controlResetToDefaultInterface->register_method("ResetToDefault", [this]() {
+        reset();
+    });
+    controlResetToDefaultInterface->register_property(
+        "DefaultSetPoint", std::numeric_limits<double>::quiet_NaN(),
+        sdbusplus::asio::PropertyPermission::readOnly);
+    if (!controlResetToDefaultInterface->initialize())
+    {
+        lg2::error(
+            "Error initializing ResetToDefault interface for {NAME}, eid={EID}",
+            "NAME", name, "EID", eid);
+    }
 }
 
 NvidiaGpuClockSpeedControl::~NvidiaGpuClockSpeedControl()
 {
     objectServer.remove_interface(associationInterface);
     objectServer.remove_interface(controlClockSpeedInterface);
+    objectServer.remove_interface(controlResetToDefaultInterface);
 }
 
 void NvidiaGpuClockSpeedControl::update()
@@ -148,14 +179,15 @@ void NvidiaGpuClockSpeedControl::handleGetClockLimitResponse(
 {
     if (setClockLimitReadbackPending)
     {
-        // This response is the read-back for a completed SetClockLimit: the
-        // device's new state has now been observed, so open the coalesce gate.
-        // Done before the error returns below so a failed read-back cannot
-        // wedge the gate shut forever. Any writes that arrived while the set
-        // was in flight have re-armed setLimitTimer and dispatch on its next
-        // expiry, so no manual re-dispatch is needed here.
+        // This response is the read-back for a completed SetClockLimit or
+        // reset: the device's new state has now been observed, so open the
+        // coalesce gate. Done before the error returns below so a failed
+        // read-back cannot wedge the gate shut forever. Any writes that arrived
+        // while the set was in flight have re-armed setLimitTimer and dispatch
+        // on its next expiry, so no manual re-dispatch is needed here.
         setClockLimitReadbackPending = false;
         setClockLimitInflight = false;
+        resetInFlight = false;
     }
 
     if (ec)
@@ -325,11 +357,17 @@ void NvidiaGpuClockSpeedControl::armSetLimitTimer()
         });
 }
 
+bool NvidiaGpuClockSpeedControl::clockLimitBusy() const
+{
+    return setClockLimitInflight || resetInFlight;
+}
+
 void NvidiaGpuClockSpeedControl::applyPendingClockLimit()
 {
-    if (setClockLimitInflight)
+    if (clockLimitBusy())
     {
-        // A previous SetClockLimit is still in flight; retry once it lands.
+        // A previous SetClockLimit or a reset is still in flight; retry once
+        // it lands.
         armSetLimitTimer();
         return;
     }
@@ -408,6 +446,66 @@ void NvidiaGpuClockSpeedControl::handleSetClockLimitResponse(
         // No read-back can be sent, so no response will ever arrive to reopen
         // the coalesce gate; release it here to avoid wedging it shut.
         setClockLimitInflight = false;
+        return;
+    }
+    setClockLimitReadbackPending = true;
+    sendGetClockLimitRequest();
+}
+
+void NvidiaGpuClockSpeedControl::reset()
+{
+    if (!resetEncoded || clockLimitBusy())
+    {
+        throw Unavailable();
+    }
+
+    setLimitTimer.cancel();
+    pendingMinHz.reset();
+    pendingMaxHz.reset();
+
+    resetInFlight = true;
+    mctpRequester.sendRecvMsg(
+        eid, resetRequestBuffer,
+        [weak{weak_from_this()}](const std::error_code& ec,
+                                 std::span<const uint8_t> buffer) {
+            auto self = weak.lock();
+            if (!self)
+            {
+                lg2::error("Invalid NvidiaGpuClockSpeedControl reference");
+                return;
+            }
+            self->handleResetResponse(ec, buffer);
+        });
+}
+
+void NvidiaGpuClockSpeedControl::handleResetResponse(
+    const std::error_code& ec, std::span<const uint8_t> buffer)
+{
+    if (ec)
+    {
+        lg2::error("Error resetting clock limit for eid {EID}: {MSG}", "EID",
+                   eid, "MSG", ec.message());
+        resetInFlight = false;
+        return;
+    }
+
+    ocp::accelerator_management::CompletionCode cc{};
+    uint16_t reasonCode = 0;
+    const int rc = gpu::decodeSetClockLimitResponse(buffer, cc, reasonCode);
+
+    if (rc != 0 || cc != ocp::accelerator_management::CompletionCode::SUCCESS)
+    {
+        lg2::error(
+            "Error decoding clock limit reset response for eid {EID}: rc={RC}, cc={CC}, reasonCode={RESC}",
+            "EID", eid, "RC", rc, "CC", static_cast<uint8_t>(cc), "RESC",
+            reasonCode);
+        resetInFlight = false;
+        return;
+    }
+
+    if (!requestEncoded)
+    {
+        resetInFlight = false;
         return;
     }
     setClockLimitReadbackPending = true;

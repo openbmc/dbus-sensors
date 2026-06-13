@@ -23,12 +23,14 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <memory>
 #include <optional>
 #include <ranges>
 #include <span>
 #include <string>
 #include <system_error>
+#include <utility>
 #include <variant>
 #include <vector>
 
@@ -40,6 +42,8 @@ namespace
 
 constexpr const char* clockSpeedIface =
     "xyz.openbmc_project.Control.OperatingClockSpeed";
+constexpr const char* resetToDefaultIface =
+    "xyz.openbmc_project.Control.ResetToDefault";
 constexpr const char* clockSpeedPathPrefix =
     "/xyz/openbmc_project/control/operatingclockspeed/";
 
@@ -315,6 +319,119 @@ class NvidiaGpuClockSpeedControlTest : public MctpMockTestBase
         pumpIoUntil([result] { return result->has_value(); }, pumpTimeout);
         return result->value_or(SetResult{false, "timeout"});
     }
+
+    static SetResult callReset(const std::string& path)
+    {
+        auto result = std::make_shared<std::optional<SetResult>>();
+
+        bus()->async_method_call(
+            [result](const boost::system::error_code& ec,
+                     sdbusplus::message_t& reply) {
+                SetResult outcome;
+                outcome.succeeded = !ec;
+                // NOLINTNEXTLINE(misc-include-cleaner): from sd-bus.h
+                const sd_bus_error* error = reply.get_error();
+                if (error != nullptr && error->name != nullptr)
+                {
+                    outcome.errorName = error->name;
+                }
+                *result = outcome;
+            },
+            bus()->get_unique_name(), path, resetToDefaultIface,
+            "ResetToDefault");
+
+        pumpIoUntil([result] { return result->has_value(); }, pumpTimeout);
+        return result->value_or(SetResult{false, "timeout"});
+    }
+
+    static bool isClear(std::span<const uint8_t> request)
+    {
+        return decodeSetClockLimitRequest(request).flag ==
+               static_cast<uint8_t>(gpu::ClockLimitFlag::CLEAR);
+    }
+
+    // Answers every request like buildReply, except that a SET_CLOCK_LIMIT
+    // matching `clear` is parked in heldCompletion and stays in flight.
+    void holdSetClockLimit(bool clear)
+    {
+        ON_CALL(mctpMock, sendRecvMsg)
+            .WillByDefault(
+                [this, clear](uint8_t /*eid*/, std::span<const uint8_t> request,
+                              auto callback) {
+                    sentRequests.emplace_back(request.begin(), request.end());
+                    if (commandOf(request) ==
+                            static_cast<uint8_t>(
+                                gpu::PlatformEnvironmentalCommands::
+                                    SET_CLOCK_LIMIT) &&
+                        isClear(request) == clear)
+                    {
+                        heldCompletion = std::move(callback);
+                        return;
+                    }
+                    const std::vector<uint8_t> response = buildReply(request);
+                    callback(std::error_code{}, response);
+                });
+    }
+
+    // Answers every request like buildReply, except that the first
+    // GET_CLOCK_LIMIT sent after a CLEAR is parked in heldCompletion.
+    void holdResetReadback()
+    {
+        ON_CALL(mctpMock, sendRecvMsg)
+            .WillByDefault(
+                [this, cleared = false](uint8_t /*eid*/,
+                                        std::span<const uint8_t> request,
+                                        auto callback) mutable {
+                    sentRequests.emplace_back(request.begin(), request.end());
+                    const uint8_t command = commandOf(request);
+                    if (command == static_cast<uint8_t>(
+                                       gpu::PlatformEnvironmentalCommands::
+                                           SET_CLOCK_LIMIT) &&
+                        isClear(request))
+                    {
+                        cleared = true;
+                    }
+                    else if (cleared &&
+                             command == static_cast<uint8_t>(
+                                            gpu::PlatformEnvironmentalCommands::
+                                                GET_CLOCK_LIMIT))
+                    {
+                        cleared = false;
+                        heldCompletion = std::move(callback);
+                        return;
+                    }
+                    const std::vector<uint8_t> response = buildReply(request);
+                    callback(std::error_code{}, response);
+                });
+    }
+
+    // Fails the first SET_CLOCK_LIMIT with `ec` and answers everything else
+    // like buildReply.
+    void failFirstSetClockLimit(std::error_code ec)
+    {
+        ON_CALL(mctpMock, sendRecvMsg)
+            .WillByDefault(
+                [this, ec, failed = false](uint8_t /*eid*/,
+                                           std::span<const uint8_t> request,
+                                           auto callback) mutable {
+                    sentRequests.emplace_back(request.begin(), request.end());
+                    if (!failed && commandOf(request) ==
+                                       static_cast<uint8_t>(
+                                           gpu::PlatformEnvironmentalCommands::
+                                               SET_CLOCK_LIMIT))
+                    {
+                        failed = true;
+                        callback(ec, {});
+                        return;
+                    }
+                    const std::vector<uint8_t> response = buildReply(request);
+                    callback(std::error_code{}, response);
+                });
+    }
+
+    std::move_only_function<void(const std::error_code&,
+                                 std::span<const uint8_t>)>
+        heldCompletion;
 
     // Values the mock GPU reports for GetClockLimit, in MHz.
     struct ClockLimit
@@ -629,6 +746,187 @@ TEST_F(NvidiaGpuClockSpeedControlTest, SetFailureDoesNotBlockLaterSet)
 
     ASSERT_TRUE(setSpeedLimit(pathFor(name), "RequestedSpeedLimitMaxHz",
                               1600ULL * mhzToHz)
+                    .succeeded);
+    EXPECT_TRUE(pumpIoUntil(
+        [this] {
+            return countRequests(
+                       gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT) > 1;
+        },
+        pumpTimeout));
+}
+
+// ResetToDefault — clears the graphics clock limit on the device
+
+TEST_F(NvidiaGpuClockSpeedControlTest, ResetSendsClearFlag)
+{
+    const std::string name = "clk_reset_flag";
+    const auto control = createControl(name, createInventory(name));
+    sentRequests.clear();
+
+    const SetResult result = callReset(pathFor(name));
+    ASSERT_TRUE(result.succeeded) << result.errorName;
+
+    EXPECT_EQ(
+        countRequests(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT), 1U);
+
+    const std::vector<uint8_t> request =
+        lastRequest(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT);
+    ASSERT_FALSE(request.empty());
+
+    const SetClockLimitFields fields = decodeSetClockLimitRequest(request);
+    EXPECT_EQ(fields.clockType,
+              static_cast<uint8_t>(gpu::ClockType::GRAPHICS_CLOCK));
+    EXPECT_EQ(fields.flag, static_cast<uint8_t>(gpu::ClockLimitFlag::CLEAR));
+}
+
+TEST_F(NvidiaGpuClockSpeedControlTest, ResetWhileSetInFlightRepliesUnavailable)
+{
+    const std::string name = "clk_reset_busy";
+    const auto control = createControl(name, createInventory(name));
+    holdSetClockLimit(false);
+
+    sentRequests.clear();
+    ASSERT_TRUE(setSpeedLimit(pathFor(name), "RequestedSpeedLimitMaxHz",
+                              1500ULL * mhzToHz)
+                    .succeeded);
+    ASSERT_TRUE(
+        pumpIoUntil([this] { return heldCompletion != nullptr; }, pumpTimeout));
+
+    const SetResult result = callReset(pathFor(name));
+    EXPECT_FALSE(result.succeeded);
+    EXPECT_EQ(result.errorName, "xyz.openbmc_project.Common.Error.Unavailable");
+    EXPECT_EQ(
+        countRequests(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT), 1U);
+}
+
+TEST_F(NvidiaGpuClockSpeedControlTest, ResetDiscardsPendingSet)
+{
+    const std::string name = "clk_reset_pending";
+    const auto control = createControl(name, createInventory(name));
+    sentRequests.clear();
+
+    ASSERT_TRUE(setSpeedLimit(pathFor(name), "RequestedSpeedLimitMaxHz",
+                              1500ULL * mhzToHz)
+                    .succeeded);
+
+    const SetResult result = callReset(pathFor(name));
+    ASSERT_TRUE(result.succeeded) << result.errorName;
+
+    pumpIoUntil([] { return false; }, std::chrono::seconds{1});
+
+    EXPECT_EQ(
+        countRequests(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT), 1U);
+    EXPECT_TRUE(isClear(
+        lastRequest(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT)));
+}
+
+TEST_F(NvidiaGpuClockSpeedControlTest, SetWhileResetInFlightIsDeferred)
+{
+    const std::string name = "clk_set_after_reset";
+    const auto control = createControl(name, createInventory(name));
+    holdSetClockLimit(true);
+    sentRequests.clear();
+
+    ASSERT_TRUE(callReset(pathFor(name)).succeeded);
+    ASSERT_NE(heldCompletion, nullptr);
+
+    ASSERT_TRUE(setSpeedLimit(pathFor(name), "RequestedSpeedLimitMaxHz",
+                              1500ULL * mhzToHz)
+                    .succeeded);
+    pumpIoUntil([] { return false; }, std::chrono::seconds{1});
+    EXPECT_EQ(
+        countRequests(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT), 1U);
+
+    const std::vector<uint8_t> response = buildSetClockLimitResponse();
+    std::exchange(heldCompletion, nullptr)(std::error_code{}, response);
+
+    ASSERT_TRUE(pumpIoUntil(
+        [this] {
+            return countRequests(
+                       gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT) > 1;
+        },
+        pumpTimeout));
+    const SetClockLimitFields fields = decodeSetClockLimitRequest(
+        lastRequest(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT));
+    EXPECT_EQ(fields.flag,
+              static_cast<uint8_t>(gpu::ClockLimitFlag::PERSISTENCE));
+    EXPECT_EQ(fields.limitMaxMHz, 1500U);
+}
+
+TEST_F(NvidiaGpuClockSpeedControlTest, SetAfterResetWaitsForReadback)
+{
+    const std::string name = "clk_set_after_reset_readback";
+    const auto control = createControl(name, createInventory(name));
+
+    clockLimit.requestedMin = 900;
+    control->update();
+    ASSERT_TRUE(pumpIoUntil(
+        [&name] {
+            return getProperty<uint64_t>(pathFor(name), clockSpeedIface,
+                                         "RequestedSpeedLimitMinHz") ==
+                   900U * mhzToHz;
+        },
+        pumpTimeout));
+
+    holdResetReadback();
+    sentRequests.clear();
+
+    ASSERT_TRUE(callReset(pathFor(name)).succeeded);
+    ASSERT_NE(heldCompletion, nullptr);
+
+    ASSERT_TRUE(setSpeedLimit(pathFor(name), "RequestedSpeedLimitMaxHz",
+                              1500ULL * mhzToHz)
+                    .succeeded);
+    pumpIoUntil([] { return false; }, std::chrono::seconds{1});
+    EXPECT_EQ(
+        countRequests(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT), 1U);
+
+    clockLimit.requestedMin = minClockMHz;
+    const std::vector<uint8_t> response = buildGetClockLimitResponse(
+        clockLimit.requestedMin, clockLimit.requestedMax, clockLimit.presentMin,
+        clockLimit.presentMax);
+    std::exchange(heldCompletion, nullptr)(std::error_code{}, response);
+
+    ASSERT_TRUE(pumpIoUntil(
+        [this] {
+            return countRequests(
+                       gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT) > 1;
+        },
+        pumpTimeout));
+    const SetClockLimitFields fields = decodeSetClockLimitRequest(
+        lastRequest(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT));
+    EXPECT_EQ(fields.flag,
+              static_cast<uint8_t>(gpu::ClockLimitFlag::PERSISTENCE));
+    EXPECT_EQ(fields.limitMinMHz, minClockMHz);
+    EXPECT_EQ(fields.limitMaxMHz, 1500U);
+}
+
+TEST_F(NvidiaGpuClockSpeedControlTest, ResetFailureDoesNotBlockLaterReset)
+{
+    const std::string name = "clk_reset_err";
+    const auto control = createControl(name, createInventory(name));
+    failFirstSetClockLimit(std::make_error_code(std::errc::timed_out));
+    sentRequests.clear();
+
+    ASSERT_TRUE(callReset(pathFor(name)).succeeded);
+
+    const SetResult second = callReset(pathFor(name));
+    EXPECT_TRUE(second.succeeded) << second.errorName;
+    EXPECT_EQ(
+        countRequests(gpu::PlatformEnvironmentalCommands::SET_CLOCK_LIMIT), 2U);
+}
+
+TEST_F(NvidiaGpuClockSpeedControlTest, ResetFailureDoesNotBlockLaterSet)
+{
+    const std::string name = "clk_reset_err_set";
+    const auto control = createControl(name, createInventory(name));
+    failFirstSetClockLimit(std::make_error_code(std::errc::timed_out));
+    sentRequests.clear();
+
+    ASSERT_TRUE(callReset(pathFor(name)).succeeded);
+
+    ASSERT_TRUE(setSpeedLimit(pathFor(name), "RequestedSpeedLimitMaxHz",
+                              1500ULL * mhzToHz)
                     .succeeded);
     EXPECT_TRUE(pumpIoUntil(
         [this] {
