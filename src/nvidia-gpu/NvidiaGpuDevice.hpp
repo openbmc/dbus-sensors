@@ -14,6 +14,7 @@
 #include "NvidiaGpuMctpVdm.hpp"
 #include "NvidiaGpuMemoryClockFrequency.hpp"
 #include "NvidiaGpuMemoryDevice.hpp"
+#include "NvidiaGpuNvlinkPortHealth.hpp"
 #include "NvidiaGpuPowerControl.hpp"
 #include "NvidiaGpuPowerSensor.hpp"
 #include "NvidiaGpuResetRequired.hpp"
@@ -160,6 +161,9 @@ class GpuDevice : public std::enable_shared_from_this<GpuDevice>
     std::shared_ptr<NvidiaXidEventHandler> xidEventHandler;
 
     std::shared_ptr<NvidiaResetRequiredEventHandler> resetRequiredEventHandler;
+
+    std::shared_ptr<NvidiaNvlinkPortHealthEventHandler>
+        nvlinkPortHealthEventHandler;
 
     std::array<uint8_t, gpu::readThermalParametersRequestSize>
         thermalParamReqMsg{};
