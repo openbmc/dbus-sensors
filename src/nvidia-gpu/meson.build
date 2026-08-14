@@ -26,6 +26,7 @@ gpusensor_sources = files(
     'NvidiaGpuViolationDuration.cpp',
     'NvidiaGpuVoltageSensor.cpp',
     'NvidiaGpuXid.cpp',
+    'NvidiaIbPort.cpp',
     'NvidiaLongRunningHandler.cpp',
     'NvidiaNVLinkPortCharacteristics.cpp',
     'NvidiaNVLinkPortMetrics.cpp',
