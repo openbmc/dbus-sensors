@@ -3,6 +3,7 @@ gpusensor_dir = '../../nvidia-gpu'
 gpusensor_sources = files(
     gpusensor_dir / 'Inventory.cpp',
     gpusensor_dir / 'DeviceManager.cpp',
+    gpusensor_dir / 'LldpFrame.cpp',
     gpusensor_dir / 'NvidiaDeviceSupportedCommandCodes.cpp',
     gpusensor_dir / 'NvidiaDriverInformation.cpp',
     gpusensor_dir / 'NvidiaEthPort.cpp',
@@ -96,6 +97,7 @@ test(
         'test_NvidiaGpuEccMode.cpp',
         'test_NvidiaDeviceSupportedCommandCodes.cpp',
         'test_NvidiaGpuNvlinkPortHealth.cpp',
+        'test_LldpFrame.cpp',
         gpusensor_sources,
         dbus_fixture_sources,
         mock_mctp_sources,

@@ -1,6 +1,7 @@
 gpusensor_sources = files(
     'DeviceManager.cpp',
     'Inventory.cpp',
+    'LldpFrame.cpp',
     'MctpRequester.cpp',
     'NvidiaDeviceSupportedCommandCodes.cpp',
     'NvidiaDriverInformation.cpp',
