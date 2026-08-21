@@ -38,6 +38,8 @@ struct NvidiaSmaLeakSensor :
 
     void update();
 
+    void updateState(uint8_t value);
+
     // Re-target polling to a new EID after the device is re-enumerated with a
     // different endpoint ID.
     void setEid(uint8_t newEid)
@@ -65,4 +67,18 @@ struct NvidiaSmaLeakSensor :
         commonPhysicalContextInterface;
 
     std::vector<gpu::LeakSensorData> parsedSensors;
+
+    std::shared_ptr<sdbusplus::asio::dbus_interface> leakDetectorInterface;
+
+    std::shared_ptr<sdbusplus::asio::dbus_interface> leakFaultInterface;
+
+    enum class LeakState
+    {
+        Normal,
+        Abnormal
+    };
+
+    LeakState lastLeakState = LeakState::Normal;
+
+    LeakState lastLeakFault = LeakState::Normal;
 };
