@@ -230,6 +230,72 @@ TEST(USBMCTPDDevice, fromBadIfaceTrailingInterface)
     EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
 }
 
+static SensorBaseConfigMap usbBridgeDeviceConfig()
+{
+    SensorBaseConfigMap iface = usbDeviceConfig();
+    iface["StaticEid"] = "30";
+    iface["BridgePoolStartEid"] = "31";
+    iface["BridgePoolSize"] = "9";
+    return iface;
+}
+
+TEST(USBMCTPDDevice, fromIfaceBridgeStaticDecimal)
+{
+    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
+    EXPECT_EQ(USBMCTPDDevice::from({}, iface), nullptr);
+}
+
+TEST(USBMCTPDDevice, fromIfaceBridgeStaticHex)
+{
+    SensorBaseConfigMap iface = usbDeviceConfig();
+    iface["StaticEid"] = "0x1e";
+    iface["BridgePoolStartEid"] = "0x1f";
+    iface["BridgePoolSize"] = "0x09";
+    EXPECT_EQ(USBMCTPDDevice::from({}, iface), nullptr);
+}
+
+TEST(USBMCTPDDevice, fromBadIfaceMissingStaticEid)
+{
+    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
+    iface.erase("StaticEid");
+    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
+}
+
+TEST(USBMCTPDDevice, fromBadIfaceMissingBridgePoolStartEid)
+{
+    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
+    iface.erase("BridgePoolStartEid");
+    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
+}
+
+TEST(USBMCTPDDevice, fromBadIfaceMissingBridgePoolSize)
+{
+    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
+    iface.erase("BridgePoolSize");
+    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
+}
+
+TEST(USBMCTPDDevice, fromBadIfaceBadStaticEid)
+{
+    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
+    iface["StaticEid"] = "not a number";
+    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
+}
+
+TEST(USBMCTPDDevice, fromBadIfaceTrailingStaticEid)
+{
+    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
+    iface["StaticEid"] = "30abc";
+    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
+}
+
+TEST(USBMCTPDDevice, fromBadIfaceOverflowStaticEid)
+{
+    SensorBaseConfigMap iface = usbBridgeDeviceConfig();
+    iface["StaticEid"] = "256";
+    EXPECT_THROW(USBMCTPDDevice::from({}, iface), std::invalid_argument);
+}
+
 TEST(I2CMCTPDDevice, fromBadIfaceTrailingAddress)
 {
     SensorBaseConfigMap iface{
