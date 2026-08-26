@@ -28,6 +28,7 @@ gpusensor_sources = files(
     'NvidiaGpuVoltageSensor.cpp',
     'NvidiaGpuXid.cpp',
     'NvidiaLldpConfiguration.cpp',
+    'NvidiaLldpTlvs.cpp',
     'NvidiaLongRunningHandler.cpp',
     'NvidiaNVLinkPortCharacteristics.cpp',
     'NvidiaNVLinkPortMetrics.cpp',

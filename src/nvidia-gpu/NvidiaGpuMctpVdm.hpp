@@ -114,6 +114,7 @@ enum class NetworkPortCommands : uint8_t
     GetPortTelemetryCounter = 0x01,
     GetEthernetPortTelemetryCounters = 0x0F,
     GetPortNetworkAddresses = 0x11,
+    GetLldpPacket = 0x16,
     QueryPortsAvailable = 0x41,
     QueryPortCharacteristics = 0x42,
     QueryPortStatus = 0x43,
@@ -123,6 +124,17 @@ enum class NetworkPortEvent : uint8_t
 {
     THRESHOLD = 0x00,
 };
+
+// Which of the two frames a port holds is being asked for: the one it last
+// received from its link partner, or the one it transmits.
+enum class LldpPacketType : uint8_t
+{
+    Transmitted = 0,
+    Received = 1,
+};
+
+// The device holds a frame of at most this size per port and direction.
+constexpr size_t lldpPacketMaxSize = 1024;
 
 enum class PcieLinkCommands : uint8_t
 {
@@ -349,6 +361,10 @@ constexpr size_t nvlinkHealthEventDataSize = 8;
 constexpr size_t getClockLimitRequestSize =
     ocp::accelerator_management::commonRequestSize + sizeof(uint8_t);
 
+constexpr size_t getLldpPacketRequestSize =
+    ocp::accelerator_management::commonRequestSize + (2 * sizeof(uint16_t)) +
+    (4 * sizeof(uint8_t));
+
 constexpr size_t setDeviceModeSettingsV2RequestSize =
     ocp::accelerator_management::commonRequestSize + sizeof(uint32_t) +
     sizeof(uint8_t);
@@ -369,6 +385,16 @@ int decodeResponseCommonHeader(
 
 int encodeQueryDeviceIdentificationRequest(uint8_t instanceId,
                                            std::span<uint8_t> buf);
+
+int encodeGetLldpPacketRequest(uint8_t instanceId, uint16_t portNumber,
+                               LldpPacketType packetType,
+                               std::span<uint8_t> buf);
+
+// Reports the frame the device holds, which is empty when it holds none.
+int decodeGetLldpPacketResponse(std::span<const uint8_t> buf,
+                                ocp::accelerator_management::CompletionCode& cc,
+                                uint16_t& reasonCode,
+                                std::vector<uint8_t>& packet);
 
 // The device holds a mode as a byte, a word or a longer run of bytes
 // depending on which mode it is; the LLDP one is a single byte.
