@@ -3,6 +3,7 @@ gpusensor_dir = '../../nvidia-gpu'
 gpusensor_sources = files(
     gpusensor_dir / 'Inventory.cpp',
     gpusensor_dir / 'DeviceManager.cpp',
+    gpusensor_dir / 'NvidiaDeviceSupportedCommandCodes.cpp',
     gpusensor_dir / 'NvidiaDriverInformation.cpp',
     gpusensor_dir / 'NvidiaEthPort.cpp',
     gpusensor_dir / 'NvidiaEventReporting.cpp',
@@ -92,6 +93,7 @@ test(
         'test_NvidiaGpuClockSpeedControl.cpp',
         'test_NvidiaGpuResetRequired.cpp',
         'test_NvidiaGpuEccMode.cpp',
+        'test_NvidiaDeviceSupportedCommandCodes.cpp',
         gpusensor_sources,
         dbus_fixture_sources,
         mock_mctp_sources,

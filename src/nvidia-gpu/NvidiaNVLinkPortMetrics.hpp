@@ -40,6 +40,9 @@ struct NvidiaNVLinkPortMetrics :
     public std::enable_shared_from_this<NvidiaNVLinkPortMetrics>
 {
   public:
+    static constexpr gpu::NetworkPortCommands requiredCommand =
+        gpu::NetworkPortCommands::GetPortTelemetryCounter;
+
     NvidiaNVLinkPortMetrics(
         std::shared_ptr<sdbusplus::asio::connection>& conn,
         mctp::MctpRequester& mctpRequester, const std::string& gpuName,
