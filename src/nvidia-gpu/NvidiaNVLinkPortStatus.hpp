@@ -23,6 +23,9 @@ struct NvidiaNVLinkPortStatus :
     public std::enable_shared_from_this<NvidiaNVLinkPortStatus>
 {
   public:
+    static constexpr gpu::NetworkPortCommands requiredCommand =
+        gpu::NetworkPortCommands::QueryPortStatus;
+
     NvidiaNVLinkPortStatus(
         mctp::MctpRequester& mctpRequester, uint8_t eid, uint8_t portIndex,
         const std::shared_ptr<sdbusplus::asio::dbus_interface>& portInterface);
