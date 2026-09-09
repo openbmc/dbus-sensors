@@ -27,9 +27,7 @@ void DeviceSupportedCommandCodes::refresh(std::function<void()> onComplete)
         refreshPending = true;
         if (onComplete)
         {
-            lg2::error("EID {EID}: a refresh is already in flight, dropping "
-                       "the completion handler of the new one",
-                       "EID", eid);
+            onPendingRefreshComplete = std::move(onComplete);
         }
         return;
     }
@@ -208,7 +206,9 @@ void DeviceSupportedCommandCodes::finish()
     if (refreshPending)
     {
         refreshPending = false;
-        refresh(nullptr);
+        auto pendingCallback = std::move(onPendingRefreshComplete);
+        onPendingRefreshComplete = nullptr;
+        refresh(std::move(pendingCallback));
     }
 }
 

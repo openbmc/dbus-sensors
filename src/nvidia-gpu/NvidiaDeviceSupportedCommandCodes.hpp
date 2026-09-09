@@ -52,6 +52,7 @@ class DeviceSupportedCommandCodes :
     uint8_t eid;
     mctp::MctpRequester& mctpRequester;
     std::function<void()> onRefreshComplete;
+    std::function<void()> onPendingRefreshComplete;
     bool refreshPending{false};
     bool queried{false};
     std::array<std::array<uint8_t, supportedListBitfieldSize>, maxMessageTypes>

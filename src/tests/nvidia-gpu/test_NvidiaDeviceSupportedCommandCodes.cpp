@@ -57,40 +57,6 @@ DecodedRequest decodeRequest(std::span<const uint8_t> request)
     return decoded;
 }
 
-std::array<uint8_t, gpu::supportedListBitfieldSize> bitsOf(
-    std::initializer_list<uint8_t> codes)
-{
-    std::array<uint8_t, gpu::supportedListBitfieldSize> bits{};
-    for (uint8_t code : codes)
-    {
-        bits[code / 8U] |= static_cast<uint8_t>(1U << (code % 8U));
-    }
-    return bits;
-}
-
-std::vector<uint8_t> buildSupportedListResponse(
-    DiscoveryCommands command,
-    const std::array<uint8_t, gpu::supportedListBitfieldSize>& bits)
-{
-    std::vector<uint8_t> buf(ocp::accelerator_management::commonResponseSize +
-                             gpu::supportedListBitfieldSize);
-    PackBuffer pack(buf);
-    ocp::accelerator_management::packHeader(
-        pack, gpu::nvidiaPciVendorId,
-        ocp::accelerator_management::MessageType::RESPONSE, 0,
-        static_cast<uint8_t>(gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY));
-    pack.pack(static_cast<uint8_t>(command));
-    pack.pack(static_cast<uint8_t>(
-        ocp::accelerator_management::CompletionCode::SUCCESS));
-    pack.pack(static_cast<uint16_t>(0)); // reserved
-    pack.pack(static_cast<uint16_t>(gpu::supportedListBitfieldSize));
-    for (uint8_t byte : bits)
-    {
-        pack.pack(byte);
-    }
-    return buf;
-}
-
 std::vector<uint8_t> buildErrorResponse(DiscoveryCommands command)
 {
     std::vector<uint8_t> buf(test_utils::errorResponseSize);
@@ -112,8 +78,8 @@ class DeviceSupportedCommandCodesTest : public MctpMockTestBase
     void answerWith(std::initializer_list<uint8_t> types,
                     std::initializer_list<uint8_t> commands)
     {
-        const auto typeBits = bitsOf(types);
-        const auto commandBits = bitsOf(commands);
+        const auto typeBits = test_utils::bitsOf(types);
+        const auto commandBits = test_utils::bitsOf(commands);
         ON_CALL(mctpMock, sendRecvMsg)
             .WillByDefault([this, typeBits,
                             commandBits](uint8_t /*eid*/,
@@ -125,14 +91,14 @@ class DeviceSupportedCommandCodesTest : public MctpMockTestBase
                         DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES))
                 {
                     callback(std::error_code{},
-                             buildSupportedListResponse(
+                             test_utils::buildSupportedListResponse(
                                  DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES,
                                  typeBits));
                     return;
                 }
                 queriedTypes.push_back(decoded.payloadType);
                 callback(std::error_code{},
-                         buildSupportedListResponse(
+                         test_utils::buildSupportedListResponse(
                              DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES,
                              commandBits));
             });
@@ -154,7 +120,7 @@ class DeviceSupportedCommandCodesTest : public MctpMockTestBase
 
     void parkCommandCodeQueries(std::initializer_list<uint8_t> types)
     {
-        const auto typeBits = bitsOf(types);
+        const auto typeBits = test_utils::bitsOf(types);
         ON_CALL(mctpMock, sendRecvMsg)
             .WillByDefault([this, typeBits](uint8_t /*eid*/,
                                             std::span<const uint8_t> request,
@@ -166,7 +132,7 @@ class DeviceSupportedCommandCodesTest : public MctpMockTestBase
                 {
                     ++messageTypeQueries;
                     callback(std::error_code{},
-                             buildSupportedListResponse(
+                             test_utils::buildSupportedListResponse(
                                  DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES,
                                  typeBits));
                     return;
@@ -191,9 +157,9 @@ class DeviceSupportedCommandCodesTest : public MctpMockTestBase
                       std::initializer_list<uint8_t> commands)
     {
         completeParked(type, std::error_code{},
-                       buildSupportedListResponse(
+                       test_utils::buildSupportedListResponse(
                            DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES,
-                           bitsOf(commands)));
+                           test_utils::bitsOf(commands)));
     }
 
     void expectOneFailedQueryKeepsThePreviousSet(
@@ -295,9 +261,9 @@ TEST_F(DeviceSupportedCommandCodesTest,
                     DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES))
             {
                 callback(std::error_code{},
-                         buildSupportedListResponse(
+                         test_utils::buildSupportedListResponse(
                              DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES,
-                             bitsOf({0, 1, 2, 3})));
+                             test_utils::bitsOf({0, 1, 2, 3})));
                 return;
             }
             callback(std::error_code{},
@@ -385,8 +351,8 @@ TEST_F(DeviceSupportedCommandCodesTest,
 
 TEST_F(DeviceSupportedCommandCodesTest, ARefreshWhileOneIsInFlightIsDeferred)
 {
-    const auto typeBits = bitsOf({0, 1, 2, 3});
-    const auto commandBits = bitsOf(
+    const auto typeBits = test_utils::bitsOf({0, 1, 2, 3});
+    const auto commandBits = test_utils::bitsOf(
         {static_cast<uint8_t>(DiscoveryCommands::SET_EVENT_SUBSCRIPTION)});
 
     std::move_only_function<void(const std::error_code&,
@@ -403,7 +369,7 @@ TEST_F(DeviceSupportedCommandCodesTest, ARefreshWhileOneIsInFlightIsDeferred)
                     DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES))
             {
                 callback(std::error_code{},
-                         buildSupportedListResponse(
+                         test_utils::buildSupportedListResponse(
                              DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES,
                              typeBits));
                 return;
@@ -411,14 +377,14 @@ TEST_F(DeviceSupportedCommandCodesTest, ARefreshWhileOneIsInFlightIsDeferred)
             ++commandCodeQueries;
             if (commandCodeQueries == 1)
             {
-                parkedResponse = buildSupportedListResponse(
+                parkedResponse = test_utils::buildSupportedListResponse(
                     DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES,
                     commandBits);
                 parked = std::move(callback);
                 return;
             }
             callback(std::error_code{},
-                     buildSupportedListResponse(
+                     test_utils::buildSupportedListResponse(
                          DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES,
                          commandBits));
         });
@@ -491,8 +457,8 @@ TEST_F(DeviceSupportedCommandCodesTest,
 TEST_F(DeviceSupportedCommandCodesTest,
        ADecodeErrorOnOneCommandCodeQueryKeepsThePreviousSet)
 {
-    std::vector<uint8_t> truncated = buildSupportedListResponse(
-        DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES, bitsOf({}));
+    std::vector<uint8_t> truncated = test_utils::buildSupportedListResponse(
+        DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES, test_utils::bitsOf({}));
     truncated.pop_back();
 
     expectOneFailedQueryKeepsThePreviousSet(std::error_code{}, truncated);
@@ -639,6 +605,61 @@ TEST_F(DeviceSupportedCommandCodesTest, ADeferredRefreshRunsAfterAFailedOne)
 
     answerParked(PLATFORM_ENVIRONMENTAL, {});
     EXPECT_EQ(messageTypeQueries, 2);
+}
+
+TEST_F(DeviceSupportedCommandCodesTest,
+       ADeferredRefreshCallsItsCompletionHandler)
+{
+    using enum gpu::MessageType;
+
+    parkCommandCodeQueries({3});
+
+    const auto codes = makeCodes();
+    int firstCompletions = 0;
+    int deferredCompletions = 0;
+    codes->refresh([&firstCompletions]() { ++firstCompletions; });
+    codes->refresh([&deferredCompletions]() { ++deferredCompletions; });
+    codes->refresh(nullptr);
+
+    answerParked(PLATFORM_ENVIRONMENTAL, {});
+    EXPECT_EQ(firstCompletions, 1);
+    EXPECT_EQ(deferredCompletions, 0);
+
+    codes->refresh(nullptr);
+
+    answerParked(PLATFORM_ENVIRONMENTAL, {});
+    EXPECT_EQ(firstCompletions, 1);
+    EXPECT_EQ(deferredCompletions, 1);
+
+    answerParked(PLATFORM_ENVIRONMENTAL, {});
+    EXPECT_EQ(firstCompletions, 1);
+    EXPECT_EQ(deferredCompletions, 1);
+}
+
+TEST_F(DeviceSupportedCommandCodesTest,
+       ADeferredRefreshCallsItsCompletionHandlerAfterAFailedOne)
+{
+    using enum gpu::MessageType;
+    using enum gpu::PlatformEnvironmentalCommands;
+
+    parkCommandCodeQueries({3});
+
+    const auto codes = makeCodes();
+    int firstCompletions = 0;
+    int deferredCompletions = 0;
+    codes->refresh([&firstCompletions]() { ++firstCompletions; });
+    codes->refresh([&deferredCompletions]() { ++deferredCompletions; });
+
+    completeParked(PLATFORM_ENVIRONMENTAL,
+                   std::make_error_code(std::errc::timed_out), {});
+    EXPECT_EQ(firstCompletions, 1);
+    EXPECT_EQ(deferredCompletions, 0);
+
+    answerParked(PLATFORM_ENVIRONMENTAL, {static_cast<uint8_t>(GET_VOLTAGE)});
+    EXPECT_EQ(firstCompletions, 1);
+    EXPECT_EQ(deferredCompletions, 1);
+    EXPECT_TRUE(codes->supports(GET_VOLTAGE));
+    EXPECT_FALSE(codes->supports(GET_TEMPERATURE_READING));
 }
 
 TEST_F(DeviceSupportedCommandCodesTest,

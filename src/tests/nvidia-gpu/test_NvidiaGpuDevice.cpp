@@ -6,16 +6,19 @@
 #include "MctpMockTestBase.hpp"
 #include "MessagePackUnpackUtils.hpp"
 #include "MockMctpRequester.hpp"
+#include "NvidiaEventReporting.hpp"
 #include "NvidiaGpuDevice.hpp"
 #include "NvidiaGpuMctpVdm.hpp"
 #include "NvidiaSensorConfig.hpp"
 #include "OcpMctpVdm.hpp"
+#include "TestUtils.hpp"
 #include "Utils.hpp"
 
 #include <sdbusplus/exception.hpp>
 
 #include <chrono>
 #include <cstdint>
+#include <initializer_list>
 #include <memory>
 #include <span>
 #include <string>
@@ -87,6 +90,49 @@ bool isQueryPortsAvailable(std::span<const uint8_t> request)
     return msgType == static_cast<uint8_t>(gpu::MessageType::NETWORK_PORT) &&
            command == static_cast<uint8_t>(
                           gpu::NetworkPortCommands::QueryPortsAvailable);
+}
+
+using DiscoveryCommands = gpu::DeviceCapabilityDiscoveryCommands;
+
+struct DecodedRequest
+{
+    uint8_t messageType{};
+    uint8_t command{};
+};
+
+DecodedRequest decodeRequest(std::span<const uint8_t> request)
+{
+    UnpackBuffer buffer(request);
+    ocp::accelerator_management::MessageType messageType{};
+    uint8_t instanceId = 0;
+    uint8_t nvidiaMessageType = 0;
+    ocp::accelerator_management::unpackHeader(
+        buffer, gpu::nvidiaPciVendorId, messageType, instanceId,
+        nvidiaMessageType);
+
+    DecodedRequest decoded{};
+    decoded.messageType = nvidiaMessageType;
+    buffer.unpack(decoded.command);
+    return decoded;
+}
+
+std::vector<uint8_t> buildRediscoveryEvent()
+{
+    std::vector<uint8_t> buf(ocp::accelerator_management::eventHeaderSize);
+    PackBuffer pack(buf);
+    ocp::accelerator_management::packHeader(
+        pack, gpu::nvidiaPciVendorId,
+        ocp::accelerator_management::MessageType::REQUEST, 0,
+        static_cast<uint8_t>(gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY));
+    constexpr uint8_t eventVersion = 1;
+    pack.pack(static_cast<uint8_t>(
+        eventVersion & ocp::accelerator_management::eventVersionBitMask));
+    pack.pack(static_cast<uint8_t>(
+        gpu::DeviceCapabilityDiscoveryEvents::REDISCOVERY));
+    pack.pack(static_cast<uint8_t>(0));  // event class
+    pack.pack(static_cast<uint16_t>(0)); // event state
+    pack.pack(static_cast<uint8_t>(0));  // no trailing event data
+    return buf;
 }
 
 class NvidiaGpuDeviceTest : public MctpMockTestBase
@@ -233,6 +279,255 @@ TEST_F(NvidiaGpuDeviceTest, ReadLoopStopsAfterDeviceIsDestroyed)
     const int afterDestroy = requests;
     EXPECT_FALSE(
         pumpIoUntil([&] { return requests > afterDestroy; }, quietWindow));
+}
+
+// Rediscovery
+
+TEST_F(NvidiaGpuDeviceTest, RediscoveryEventRequeriesSupportedCommandCodes)
+{
+    int commandCodeQueries = 0;
+
+    ON_CALL(mctpMock, sendRecvMsg)
+        .WillByDefault([&commandCodeQueries](uint8_t /*eid*/,
+                                             std::span<const uint8_t> request,
+                                             auto callback) {
+            const DecodedRequest decoded = decodeRequest(request);
+            if (decoded.messageType !=
+                static_cast<uint8_t>(
+                    gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY))
+            {
+                callback(std::error_code{}, std::span<const uint8_t>{});
+                return;
+            }
+            if (decoded.command ==
+                static_cast<uint8_t>(
+                    DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES))
+            {
+                callback(
+                    std::error_code{},
+                    test_utils::buildSupportedListResponse(
+                        DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES,
+                        test_utils::bitsOf({static_cast<uint8_t>(
+                            gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY)})));
+                return;
+            }
+            ++commandCodeQueries;
+            callback(std::error_code{},
+                     test_utils::buildSupportedListResponse(
+                         DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES,
+                         test_utils::bitsOf({})));
+        });
+
+    const std::shared_ptr<GpuDevice> device =
+        createDevice("gpudev_requery", defaultEid, fastPollMs);
+    device->init();
+
+    // The rediscovery handler is only registered once the initial read of the
+    // supported command codes has completed.
+    ASSERT_TRUE(
+        pumpIoUntil([&] { return commandCodeQueries > 0; }, pollTimeout));
+    const int afterInit = commandCodeQueries;
+
+    NvidiaEventHandler::handleEvent(defaultEid, buildRediscoveryEvent());
+
+    EXPECT_TRUE(pumpIoUntil([&] { return commandCodeQueries > afterInit; },
+                            pollTimeout));
+}
+
+TEST_F(NvidiaGpuDeviceTest, RediscoveryStartsInventoryReadOnceItIsSupported)
+{
+    bool inventorySupported = false;
+    bool commandCodeQueryFails = false;
+    int commandCodeQueries = 0;
+    int inventoryQueries = 0;
+
+    ON_CALL(mctpMock, sendRecvMsg)
+        .WillByDefault([&](uint8_t /*eid*/, std::span<const uint8_t> request,
+                           auto callback) {
+            const DecodedRequest decoded = decodeRequest(request);
+            if (decoded.messageType ==
+                    static_cast<uint8_t>(
+                        gpu::MessageType::PLATFORM_ENVIRONMENTAL) &&
+                decoded.command ==
+                    static_cast<uint8_t>(gpu::PlatformEnvironmentalCommands::
+                                             GET_INVENTORY_INFORMATION))
+            {
+                ++inventoryQueries;
+            }
+            if (decoded.messageType !=
+                static_cast<uint8_t>(
+                    gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY))
+            {
+                callback(std::error_code{}, std::span<const uint8_t>{});
+                return;
+            }
+            if (decoded.command ==
+                static_cast<uint8_t>(
+                    DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES))
+            {
+                callback(std::error_code{},
+                         test_utils::buildSupportedListResponse(
+                             DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES,
+                             test_utils::bitsOf({static_cast<uint8_t>(
+                                 gpu::MessageType::PLATFORM_ENVIRONMENTAL)})));
+                return;
+            }
+            ++commandCodeQueries;
+            if (commandCodeQueryFails)
+            {
+                callback(std::make_error_code(std::errc::timed_out),
+                         std::span<const uint8_t>{});
+                return;
+            }
+            callback(std::error_code{},
+                     test_utils::buildSupportedListResponse(
+                         DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES,
+                         inventorySupported
+                             ? test_utils::bitsOf({static_cast<uint8_t>(
+                                   gpu::PlatformEnvironmentalCommands::
+                                       GET_INVENTORY_INFORMATION)})
+                             : test_utils::bitsOf({})));
+        });
+
+    const std::shared_ptr<GpuDevice> device =
+        createDevice("gpudev_inventory_gain", defaultEid, fastPollMs);
+    device->init();
+
+    ASSERT_TRUE(
+        pumpIoUntil([&] { return commandCodeQueries > 0; }, pollTimeout));
+    EXPECT_FALSE(
+        pumpIoUntil([&] { return inventoryQueries > 0; }, quietWindow));
+
+    inventorySupported = true;
+    commandCodeQueryFails = true;
+    NvidiaEventHandler::handleEvent(defaultEid, buildRediscoveryEvent());
+    EXPECT_EQ(inventoryQueries, 0);
+
+    commandCodeQueryFails = false;
+    NvidiaEventHandler::handleEvent(defaultEid, buildRediscoveryEvent());
+    const int started = inventoryQueries;
+    EXPECT_GT(started, 0);
+
+    NvidiaEventHandler::handleEvent(defaultEid, buildRediscoveryEvent());
+    EXPECT_EQ(inventoryQueries, started);
+}
+
+TEST_F(NvidiaGpuDeviceTest, RediscoveryDoesNotRestartInventoryReadStartedAtInit)
+{
+    int messageTypeQueries = 0;
+    int inventoryQueries = 0;
+
+    ON_CALL(mctpMock, sendRecvMsg)
+        .WillByDefault([&](uint8_t /*eid*/, std::span<const uint8_t> request,
+                           auto callback) {
+            const DecodedRequest decoded = decodeRequest(request);
+            if (decoded.messageType ==
+                    static_cast<uint8_t>(
+                        gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY) &&
+                decoded.command ==
+                    static_cast<uint8_t>(
+                        DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES))
+            {
+                ++messageTypeQueries;
+            }
+            if (decoded.messageType ==
+                    static_cast<uint8_t>(
+                        gpu::MessageType::PLATFORM_ENVIRONMENTAL) &&
+                decoded.command ==
+                    static_cast<uint8_t>(gpu::PlatformEnvironmentalCommands::
+                                             GET_INVENTORY_INFORMATION))
+            {
+                ++inventoryQueries;
+            }
+            callback(std::make_error_code(std::errc::timed_out),
+                     std::span<const uint8_t>{});
+        });
+
+    const std::shared_ptr<GpuDevice> device =
+        createDevice("gpudev_inventory_once");
+    device->init();
+
+    const int started = inventoryQueries;
+    ASSERT_GT(started, 0);
+    const int afterInit = messageTypeQueries;
+
+    NvidiaEventHandler::handleEvent(defaultEid, buildRediscoveryEvent());
+
+    ASSERT_GT(messageTypeQueries, afterInit);
+    EXPECT_EQ(inventoryQueries, started);
+}
+
+TEST_F(NvidiaGpuDeviceTest, RediscoverySetsEventSourcesOnceTheyAreSupported)
+{
+    bool eventSourcesSupported = false;
+    int commandCodeQueries = 0;
+    int eventSourceRequests = 0;
+
+    ON_CALL(mctpMock, sendRecvMsg)
+        .WillByDefault([&](uint8_t /*eid*/, std::span<const uint8_t> request,
+                           auto callback) {
+            const DecodedRequest decoded = decodeRequest(request);
+            if (decoded.messageType !=
+                static_cast<uint8_t>(
+                    gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY))
+            {
+                callback(std::error_code{}, std::span<const uint8_t>{});
+                return;
+            }
+            if (decoded.command ==
+                static_cast<uint8_t>(
+                    DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES))
+            {
+                callback(
+                    std::error_code{},
+                    test_utils::buildSupportedListResponse(
+                        DiscoveryCommands::GET_SUPPORTED_MESSAGE_TYPES,
+                        test_utils::bitsOf({static_cast<uint8_t>(
+                            gpu::MessageType::DEVICE_CAPABILITY_DISCOVERY)})));
+                return;
+            }
+            if (decoded.command ==
+                static_cast<uint8_t>(
+                    DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES))
+            {
+                ++commandCodeQueries;
+                const auto subscription = static_cast<uint8_t>(
+                    DiscoveryCommands::SET_EVENT_SUBSCRIPTION);
+                const auto sources = static_cast<uint8_t>(
+                    DiscoveryCommands::SET_CURRENT_EVENT_SOURCES);
+                callback(std::error_code{},
+                         test_utils::buildSupportedListResponse(
+                             DiscoveryCommands::GET_SUPPORTED_COMMAND_CODES,
+                             eventSourcesSupported
+                                 ? test_utils::bitsOf({subscription, sources})
+                                 : test_utils::bitsOf({subscription})));
+                return;
+            }
+            if (decoded.command ==
+                static_cast<uint8_t>(
+                    DiscoveryCommands::SET_CURRENT_EVENT_SOURCES))
+            {
+                ++eventSourceRequests;
+            }
+            callback(std::error_code{},
+                     test_utils::buildCapabilityDiscoverySuccessResponse(
+                         decoded.command));
+        });
+
+    const std::shared_ptr<GpuDevice> device =
+        createDevice("gpudev_event_sources_gain", defaultEid, fastPollMs);
+    device->init();
+
+    ASSERT_TRUE(
+        pumpIoUntil([&] { return commandCodeQueries > 0; }, pollTimeout));
+    EXPECT_FALSE(
+        pumpIoUntil([&] { return eventSourceRequests > 0; }, quietWindow));
+
+    eventSourcesSupported = true;
+    NvidiaEventHandler::handleEvent(defaultEid, buildRediscoveryEvent());
+
+    EXPECT_TRUE(
+        pumpIoUntil([&] { return eventSourceRequests > 0; }, pollTimeout));
 }
 
 // NVLink ports
