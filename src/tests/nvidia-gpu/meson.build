@@ -96,6 +96,7 @@ test(
         'test_NvidiaGpuEccMode.cpp',
         'test_NvidiaDeviceSupportedCommandCodes.cpp',
         'test_NvidiaGpuNvlinkPortHealth.cpp',
+        'test_DeviceManager.cpp',
         gpusensor_sources,
         dbus_fixture_sources,
         mock_mctp_sources,
