@@ -7,6 +7,7 @@
 #include <sdbusplus/async.hpp>
 
 #include <cerrno>
+#include <chrono>
 #include <exception>
 #include <memory>
 #include <stdexcept>
@@ -19,12 +20,12 @@ namespace gpio
 
 PHOSPHOR_LOG2_USING;
 
-GPIInterface::GPIInterface(sdbusplus::async::context& ctx,
-                           const std::string& consumerName,
-                           const std::string& pinName, bool activeLow,
-                           Callback_t updateStateCallback) :
+GPIInterface::GPIInterface(
+    sdbusplus::async::context& ctx, const std::string& consumerName,
+    const std::string& pinName, bool activeLow, Callback_t updateStateCallback,
+    std::chrono::microseconds timeout) :
     ctx(ctx), pinName(pinName),
-    updateStateCallback(std::move(updateStateCallback))
+    updateStateCallback(std::move(updateStateCallback)), timeout(timeout)
 {
     if (!this->updateStateCallback)
     {
@@ -67,24 +68,65 @@ GPIInterface::GPIInterface(sdbusplus::async::context& ctx,
                                 "Failed to set GPI event fd flags");
     }
 
-    fdioInstance = std::make_unique<sdbusplus::async::fdio>(ctx, lineFd);
+    fdioInstance =
+        std::make_unique<sdbusplus::async::fdio>(ctx, lineFd, timeout);
 }
 
 auto GPIInterface::start() -> sdbusplus::async::task<>
 {
-    // Start the async read for the GPI line
-    ctx.spawn(readGPIAsyncEvent());
-
     // Read the initial GPI value
     co_await readGPIAsync();
+
+    // Monitor the line for state changes
+    co_await readGPIAsyncEvent();
+}
+
+auto GPIInterface::requestStop() -> void
+{
+    if (timeout == std::chrono::microseconds::zero())
+    {
+        throw std::logic_error(
+            "requestStop() requires a non-zero timeout for GPI line " +
+            pinName);
+    }
+    stopRequested = true;
+}
+
+auto GPIInterface::waitForEvent() -> sdbusplus::async::task<bool>
+{
+    while (true)
+    {
+        try
+        {
+            co_await fdioInstance->next();
+            co_return true;
+        }
+        catch (const sdbusplus::async::fdio_timeout_exception&)
+        {
+            if (isStopRequested())
+            {
+                co_return false;
+            }
+        }
+    }
 }
 
 auto GPIInterface::readGPIAsync() -> sdbusplus::async::task<>
 {
+    if (isStopRequested())
+    {
+        co_return;
+    }
+
     auto lineValue = line.get_value();
     if (lineValue < 0)
     {
         error("Failed to read GPI line {LINENAME}", "LINENAME", pinName);
+        co_return;
+    }
+
+    if (isStopRequested())
+    {
         co_return;
     }
     co_await updateStateCallback(lineValue == gpiod::line_event::RISING_EDGE);
@@ -94,10 +136,18 @@ auto GPIInterface::readGPIAsync() -> sdbusplus::async::task<>
 
 auto GPIInterface::readGPIAsyncEvent() -> sdbusplus::async::task<>
 {
-    while (!ctx.stop_requested())
+    while (!isStopRequested())
     {
         // Wait for the fd event for the line to change
-        co_await fdioInstance->next();
+        if (!co_await waitForEvent())
+        {
+            co_return;
+        }
+
+        if (isStopRequested())
+        {
+            co_return;
+        }
 
         try
         {
@@ -116,7 +166,16 @@ auto GPIInterface::readGPIAsyncEvent() -> sdbusplus::async::task<>
             throw;
         }
 
+        if (isStopRequested())
+        {
+            co_return;
+        }
+
         auto lineValue = line.get_value();
+        if (isStopRequested())
+        {
+            co_return;
+        }
 
         co_await updateStateCallback(
             lineValue == gpiod::line_event::RISING_EDGE);
