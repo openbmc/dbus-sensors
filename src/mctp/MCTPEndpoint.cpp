@@ -14,6 +14,7 @@
 #include <sdbusplus/message.hpp>
 #include <sdbusplus/message/native_types.hpp>
 
+#include <algorithm>
 #include <array>
 #include <cassert>
 #include <charconv>
@@ -589,6 +590,13 @@ static std::span<const std::string_view> rootHubsForSoc(
         "/sys/devices/platform/soc@14000000/14123000.usb",
     };
 
+    // The NPCM845 EHCI controllers. Their OHCI companions at f0829000 and
+    // f082b000 serve the same ports at lower speed and are not listed.
+    static constexpr std::array<std::string_view, 2> npcm845RootHubs = {
+        "/sys/devices/platform/ahb/f0828100.usb",
+        "/sys/devices/platform/ahb/f082a100.usb",
+    };
+
     if (socFamily.contains("AST2600") || socFamily.contains("AST2620"))
     {
         return ast2600RootHubs;
@@ -596,6 +604,10 @@ static std::span<const std::string_view> rootHubsForSoc(
     if (socFamily.contains("AST2700") || socFamily.contains("AST2750"))
     {
         return ast2700RootHubs;
+    }
+    if (socFamily.contains("nuvoton,npcm845"))
+    {
+        return npcm845RootHubs;
     }
 
     return {};
@@ -605,14 +617,27 @@ static std::span<const std::string_view> rootHubsForSoc(
 // nullopt, having logged why, if the SOC or the position is not supported.
 static std::optional<std::string_view> rootHubPathForPosition(size_t position)
 {
-    std::ifstream socFamilyFile("/sys/bus/soc/devices/soc0/family");
-    if (!socFamilyFile)
-    {
-        error("Unable to read SOC family information");
-        return std::nullopt;
-    }
     std::string socFamily;
-    std::getline(socFamilyFile, socFamily);
+    std::ifstream socFamilyFile("/sys/bus/soc/devices/soc0/family");
+    if (socFamilyFile)
+    {
+        std::getline(socFamilyFile, socFamily);
+    }
+    else
+    {
+        // Not every SOC registers a soc bus device; the NPCM845 does not.
+        // Fall back to the root compatible list of the device tree.
+        std::ifstream compatibleFile(
+            "/sys/firmware/devicetree/base/compatible");
+        if (!compatibleFile)
+        {
+            error("Unable to read SOC family information");
+            return std::nullopt;
+        }
+        socFamily.assign(std::istreambuf_iterator<char>(compatibleFile),
+                         std::istreambuf_iterator<char>());
+        std::ranges::replace(socFamily, '\0', ' ');
+    }
 
     const std::span<const std::string_view> rootHubs =
         rootHubsForSoc(socFamily);
