@@ -350,11 +350,11 @@ void SmbpbiSensor::waitReadCallback(const boost::system::error_code& ec)
     }
 
     auto outOfRange = [this](auto reading) {
-        if (reading <= this->minValue)
+        if (reading < this->minValue)
         {
             return true;
         }
-        if ((reading >= this->maxValue) && (this->sensorType != "energy"))
+        if ((reading > this->maxValue) && (this->sensorType != "energy"))
         {
             return true;
         }
