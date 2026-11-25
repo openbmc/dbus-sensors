@@ -17,6 +17,7 @@
 #include "FanItem.hpp"
 #include "PresenceGpio.hpp"
 #include "PwmSensor.hpp"
+#include "SensorPaths.hpp"
 #include "TachSensor.hpp"
 #include "Thresholds.hpp"
 #include "Utils.hpp"
@@ -536,6 +537,140 @@ static std::optional<FanConnector> setupConnector(
     return result;
 }
 
+// A fan whose Connector lists no tachometer is driven by its PWM channel
+// alone. entity-manager does not publish empty arrays, so "Tachs": [] shows up
+// as a Connector without Tachs.
+static bool isTachless(const SensorBaseConfigMap& connector)
+{
+    auto findTachs = connector.find("Tachs");
+    if (findTachs == connector.end())
+    {
+        return true;
+    }
+    const auto* tachs = std::get_if<std::vector<uint64_t>>(&findTachs->second);
+    return tachs != nullptr && tachs->empty();
+}
+
+// On rescans, only the fans whose configuration changed are recreated.
+static bool takeChangedConfig(boost::container::flat_set<std::string>& changed,
+                              const std::string& name)
+{
+    for (auto it = changed.begin(); it != changed.end(); it++)
+    {
+        if (it->ends_with(name))
+        {
+            changed.erase(it);
+            return true;
+        }
+    }
+    return false;
+}
+
+static void createPwmSensor(
+    boost::container::flat_map<std::string, std::unique_ptr<PwmSensor>>&
+        pwmSensors,
+    const FanConnector& connector,
+    std::shared_ptr<sdbusplus::asio::connection>& dbusConnection,
+    sdbusplus::asio::object_server& objectServer, const std::string& configPath)
+{
+    std::error_code ec;
+    if (!connector.pwmPath.empty() &&
+        std::filesystem::exists(connector.pwmPath, ec) &&
+        (!pwmSensors.contains(connector.pwmPath)))
+    {
+        pwmSensors[connector.pwmPath] = std::make_unique<PwmSensor>(
+            connector.pwmName, connector.pwmPath, dbusConnection, objectServer,
+            configPath, "Fan", connector.pwmMutable);
+    }
+}
+
+// Create the tachless fans of an SoC fan controller (Aspeed, Nuvoton, HPE).
+// They have no fanN_input file to be discovered by, so they are taken from
+// the configuration and only get a PWM sensor and an inventory item.
+static void createTachlessFans(
+    boost::asio::io_context& io, sdbusplus::asio::object_server& objectServer,
+    boost::container::flat_map<std::string, std::unique_ptr<PwmSensor>>&
+        pwmSensors,
+    boost::container::flat_map<std::string, std::weak_ptr<PresenceGpio>>&
+        presenceGpios,
+    boost::container::flat_map<std::string, std::shared_ptr<FanItem>>& fanItems,
+    std::shared_ptr<sdbusplus::asio::connection>& dbusConnection,
+    const std::shared_ptr<boost::container::flat_set<std::string>>&
+        sensorsChanged,
+    const ManagedObjectType& sensorConfigurations)
+{
+    std::error_code ec;
+    for (const auto& hwmon :
+         std::filesystem::directory_iterator("/sys/class/hwmon", ec))
+    {
+        const std::filesystem::path& directory = hwmon.path();
+        FanTypes fanType = getFanType(directory);
+        if (fanType == FanTypes::i2c)
+        {
+            continue;
+        }
+        std::string cfgIntf = configInterfaceName(sensorTypes[fanType]);
+
+        for (const auto& [path, cfgData] : sensorConfigurations)
+        {
+            auto findBase = cfgData.find(cfgIntf);
+            auto findConnector =
+                cfgData.find(cfgIntf + std::string(".Connector"));
+            if (findBase == cfgData.end() || findConnector == cfgData.end() ||
+                !isTachless(findConnector->second))
+            {
+                continue;
+            }
+
+            auto findName = findBase->second.find("Name");
+            if (findName == findBase->second.end())
+            {
+                lg2::error(
+                    "could not determine configuration name for '{PATH}'",
+                    "PATH", path);
+                continue;
+            }
+            std::string sensorName = std::get<std::string>(findName->second);
+
+            if (sensorsChanged != nullptr && fanItems.contains(sensorName) &&
+                !takeChangedConfig(*sensorsChanged, escapeName(sensorName)))
+            {
+                continue;
+            }
+
+            std::optional<FanConnector> connector =
+                setupConnector(findConnector->second, directory, sensorName);
+            if (!connector || connector->pwmPath.empty())
+            {
+                continue;
+            }
+            createPwmSensor(pwmSensors, *connector, dbusConnection,
+                            objectServer, path);
+
+            fanItems.erase(sensorName);
+            auto presenceConfig =
+                cfgData.find(cfgIntf + std::string(".Presence"));
+            if (presenceConfig == cfgData.end())
+            {
+                continue;
+            }
+            std::shared_ptr<PresenceGpio> presenceGpio = getPresenceGpio(
+                io, presenceGpios, presenceConfig->second, sensorName);
+            if (!presenceGpio)
+            {
+                continue;
+            }
+            auto fanItem = std::make_shared<FanItem>(
+                objectServer, io, sensorName,
+                "/xyz/openbmc_project/sensors/fan_pwm/" +
+                    sensor_paths::escapePathForDbus(connector->pwmName),
+                presenceGpio);
+            fanItem->start();
+            fanItems[sensorName] = std::move(fanItem);
+        }
+    }
+}
+
 static void createSensorsFromConfigs(
     boost::asio::io_context& io, sdbusplus::asio::object_server& objectServer,
     boost::container::flat_map<std::string, std::shared_ptr<TachSensor>>&
@@ -589,6 +724,14 @@ static void createSensorsFromConfigs(
         const sdbusplus::object_path* interfacePath = &fanConfig->path;
         const SensorBaseConfiguration* baseConfiguration = &fanConfig->base;
 
+        auto findConnector =
+            sensorData->find(cfgIntf + std::string(".Connector"));
+        if (findConnector != sensorData->end() &&
+            isTachless(findConnector->second))
+        {
+            continue;
+        }
+
         auto findSensorName = baseConfiguration->second.find("Name");
 
         if (findSensorName == baseConfiguration->second.end())
@@ -603,22 +746,11 @@ static void createSensorsFromConfigs(
         auto findSensor = tachSensors.find(sensorName);
         if (!firstScan && findSensor != tachSensors.end())
         {
-            bool found = false;
-            for (auto it = sensorsChanged->begin(); it != sensorsChanged->end();
-                 it++)
-            {
-                if (it->ends_with(findSensor->second->name))
-                {
-                    sensorsChanged->erase(it);
-                    findSensor->second = nullptr;
-                    found = true;
-                    break;
-                }
-            }
-            if (!found)
+            if (!takeChangedConfig(*sensorsChanged, escapeName(sensorName)))
             {
                 continue;
             }
+            findSensor->second = nullptr;
         }
         std::vector<thresholds::Threshold> sensorThresholds;
         if (!parseThresholdsFromConfig(*sensorData, sensorThresholds))
@@ -655,8 +787,6 @@ static void createSensorsFromConfigs(
             std::make_pair(defaultMinReading, defaultMaxReading);
 
         FanConnector connector;
-        auto findConnector =
-            sensorData->find(cfgIntf + std::string(".Connector"));
         if (findConnector != sensorData->end())
         {
             std::optional<FanConnector> parsed =
@@ -690,16 +820,12 @@ static void createSensorsFromConfigs(
             fanItems[sensorName] = std::move(fanItem);
         }
 
-        std::error_code ec;
-        if (!connector.pwmPath.empty() &&
-            std::filesystem::exists(connector.pwmPath, ec) &&
-            (!pwmSensors.contains(connector.pwmPath)))
-        {
-            pwmSensors[connector.pwmPath] = std::make_unique<PwmSensor>(
-                connector.pwmName, connector.pwmPath, dbusConnection,
-                objectServer, *interfacePath, "Fan", connector.pwmMutable);
-        }
+        createPwmSensor(pwmSensors, connector, dbusConnection, objectServer,
+                        *interfacePath);
     }
+
+    createTachlessFans(io, objectServer, pwmSensors, presenceGpios, fanItems,
+                       dbusConnection, sensorsChanged, sensorConfigurations);
 
     createRedundancySensor(tachSensors, dbusConnection, objectServer);
 }
