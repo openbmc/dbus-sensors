@@ -661,7 +661,7 @@ static void createTachlessFans(
                 continue;
             }
             auto fanItem = std::make_shared<FanItem>(
-                objectServer, io, sensorName,
+                objectServer, io, sensorName, path,
                 "/xyz/openbmc_project/sensors/fan_pwm/" +
                     sensor_paths::escapePathForDbus(connector->pwmName),
                 presenceGpio);
@@ -813,7 +813,7 @@ static void createSensorsFromConfigs(
         if (presenceGpio)
         {
             auto fanItem = std::make_shared<FanItem>(
-                objectServer, io, sensorName,
+                objectServer, io, sensorName, *interfacePath,
                 "/xyz/openbmc_project/sensors/fan_tach/" + tachSensor->name,
                 presenceGpio);
             fanItem->start();
