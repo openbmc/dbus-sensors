@@ -14,6 +14,7 @@
 // limitations under the License.
 */
 
+#include "FanItem.hpp"
 #include "PresenceGpio.hpp"
 #include "PwmSensor.hpp"
 #include "TachSensor.hpp"
@@ -443,6 +444,7 @@ static std::shared_ptr<PresenceGpio> getPresenceGpio(
             presenceGpio = std::make_shared<EventPresenceGpio>(
                 "Fan", sensorName, *pinName, inverted, io);
         }
+        presenceGpio->monitorPresence();
         presenceGpios[*pinName] = presenceGpio;
     }
     catch (const std::runtime_error& e)
@@ -542,6 +544,7 @@ static void createSensorsFromConfigs(
         pwmSensors,
     boost::container::flat_map<std::string, std::weak_ptr<PresenceGpio>>&
         presenceGpios,
+    boost::container::flat_map<std::string, std::shared_ptr<FanItem>>& fanItems,
     std::shared_ptr<sdbusplus::asio::connection>& dbusConnection,
     const std::shared_ptr<boost::container::flat_set<std::string>>&
         sensorsChanged,
@@ -624,6 +627,10 @@ static void createSensorsFromConfigs(
                        sensorName);
         }
 
+        // drop the old item first, so that a changed Presence configuration
+        // gets a new GPIO monitor
+        fanItems.erase(sensorName);
+
         std::shared_ptr<PresenceGpio> presenceGpio(nullptr);
 
         // presence sensors are optional
@@ -673,6 +680,16 @@ static void createSensorsFromConfigs(
             *interfacePath, limits, powerState, connector.led);
         tachSensor->setupRead();
 
+        if (presenceGpio)
+        {
+            auto fanItem = std::make_shared<FanItem>(
+                objectServer, io, sensorName,
+                "/xyz/openbmc_project/sensors/fan_tach/" + tachSensor->name,
+                presenceGpio);
+            fanItem->start();
+            fanItems[sensorName] = std::move(fanItem);
+        }
+
         std::error_code ec;
         if (!connector.pwmPath.empty() &&
             std::filesystem::exists(connector.pwmPath, ec) &&
@@ -695,6 +712,7 @@ void createSensors(
         pwmSensors,
     boost::container::flat_map<std::string, std::weak_ptr<PresenceGpio>>&
         presenceGpios,
+    boost::container::flat_map<std::string, std::shared_ptr<FanItem>>& fanItems,
     std::shared_ptr<sdbusplus::asio::connection>& dbusConnection,
     const std::shared_ptr<boost::container::flat_set<std::string>>&
         sensorsChanged,
@@ -703,10 +721,10 @@ void createSensors(
     auto getter = std::make_shared<GetSensorConfiguration>(
         dbusConnection,
         [&io, &objectServer, &tachSensors, &pwmSensors, &presenceGpios,
-         &dbusConnection,
+         &fanItems, &dbusConnection,
          sensorsChanged](const ManagedObjectType& sensorConfigurations) {
             createSensorsFromConfigs(io, objectServer, tachSensors, pwmSensors,
-                                     presenceGpios, dbusConnection,
+                                     presenceGpios, fanItems, dbusConnection,
                                      sensorsChanged, sensorConfigurations);
         });
     getter->getConfiguration(sensorTypes, retries);
@@ -728,12 +746,13 @@ int main()
         pwmSensors;
     boost::container::flat_map<std::string, std::weak_ptr<PresenceGpio>>
         presenceGpios;
+    boost::container::flat_map<std::string, std::shared_ptr<FanItem>> fanItems;
     auto sensorsChanged =
         std::make_shared<boost::container::flat_set<std::string>>();
 
     boost::asio::post(io, [&]() {
         createSensors(io, objectServer, tachSensors, pwmSensors, presenceGpios,
-                      systemBus, nullptr);
+                      fanItems, systemBus, nullptr);
     });
 
     boost::asio::steady_timer filterTimer(io);
@@ -755,7 +774,8 @@ int main()
                     return;
                 }
                 createSensors(io, objectServer, tachSensors, pwmSensors,
-                              presenceGpios, systemBus, sensorsChanged, 5);
+                              presenceGpios, fanItems, systemBus,
+                              sensorsChanged, 5);
             });
         };
 

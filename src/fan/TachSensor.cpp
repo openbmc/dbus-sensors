@@ -77,25 +77,6 @@ TachSensor::TachSensor(
         "/xyz/openbmc_project/sensors/fan_tach/" + name,
         association::interface);
 
-    if (presence)
-    {
-        presence->monitorPresence();
-        itemIface =
-            objectServer.add_interface("/xyz/openbmc_project/inventory/" + name,
-                                       "xyz.openbmc_project.Inventory.Item");
-        itemIface->register_property("PrettyName",
-                                     std::string()); // unused property
-        itemIface->register_property("Present", true);
-        itemIface->initialize();
-        itemAssoc = objectServer.add_interface(
-            "/xyz/openbmc_project/inventory/" + name, association::interface);
-        itemAssoc->register_property(
-            "Associations",
-            std::vector<Association>{
-                {"sensors", "inventory",
-                 "/xyz/openbmc_project/sensors/fan_tach/" + name}});
-        itemAssoc->initialize();
-    }
     setInitialProperties(sensor_paths::unitRPMs);
 }
 
@@ -110,8 +91,6 @@ TachSensor::~TachSensor()
     }
     objServer.remove_interface(sensorInterface);
     objServer.remove_interface(association);
-    objServer.remove_interface(itemIface);
-    objServer.remove_interface(itemAssoc);
 }
 
 void TachSensor::setupRead()
@@ -158,15 +137,11 @@ void TachSensor::handleResponse(const boost::system::error_code& err,
     }
     bool missing = false;
     size_t pollTime = pwmPollMs;
-    if (presence)
+    if (presence && !presence->isPresent())
     {
-        if (!presence->isPresent())
-        {
-            markAvailable(false);
-            missing = true;
-            pollTime = sensorFailedPollTimeMs;
-        }
-        itemIface->set_property("Present", !missing);
+        markAvailable(false);
+        missing = true;
+        pollTime = sensorFailedPollTimeMs;
     }
 
     if (!missing)

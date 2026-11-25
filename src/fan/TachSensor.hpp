@@ -85,8 +85,6 @@ class TachSensor :
     sdbusplus::asio::object_server& objServer;
     std::optional<RedundancySensor>* redundancy;
     std::shared_ptr<PresenceGpio> presence;
-    std::shared_ptr<sdbusplus::asio::dbus_interface> itemIface;
-    std::shared_ptr<sdbusplus::asio::dbus_interface> itemAssoc;
     boost::asio::random_access_file inputDev;
     boost::asio::steady_timer waitTimer;
     std::string path;

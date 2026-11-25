@@ -4,6 +4,7 @@ endif
 
 executable(
     'fansensor',
+    'FanItem.cpp',
     'FanMain.cpp',
     'PresenceGpio.cpp',
     'TachSensor.cpp',
