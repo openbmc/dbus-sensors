@@ -48,6 +48,7 @@
 #include <memory>
 #include <optional>
 #include <regex>
+#include <stdexcept>
 #include <string>
 #include <string_view>
 #include <system_error>
@@ -444,7 +445,7 @@ static std::shared_ptr<PresenceGpio> getPresenceGpio(
         }
         presenceGpios[*pinName] = presenceGpio;
     }
-    catch (const std::system_error& e)
+    catch (const std::runtime_error& e)
     {
         lg2::error("Failed to create GPIO monitor object for "
                    "'{PIN_NAME}' / '{SENSOR_NAME}': '{ERROR}'",
