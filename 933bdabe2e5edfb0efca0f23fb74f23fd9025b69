@@ -279,6 +279,24 @@
       "parentUuid": "74161892_12a7cb4f",
       "revId": "933bdabe2e5edfb0efca0f23fb74f23fd9025b69",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "59cb09a0_d4c3152d",
+        "filename": "src/nvidia-gpu/NvidiaSmaLeakSensor.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 199,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-11-30T18:05:57Z",
+      "side": 1,
+      "message": "Yes, we should be doing the same behavior as src/leakdetector/LeakEvents.cpp .  This seems to be missing in this commit.",
+      "parentUuid": "0729a014_7970fd2e",
+      "revId": "933bdabe2e5edfb0efca0f23fb74f23fd9025b69",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
