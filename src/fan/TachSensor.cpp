@@ -85,7 +85,7 @@ TachSensor::TachSensor(
                                        "xyz.openbmc_project.Inventory.Item");
         itemIface->register_property("PrettyName",
                                      std::string()); // unused property
-        itemIface->register_property("Present", true);
+        itemIface->register_property("Present", presence->isPresent());
         itemIface->initialize();
         itemAssoc = objectServer.add_interface(
             "/xyz/openbmc_project/inventory/" + name, association::interface);
