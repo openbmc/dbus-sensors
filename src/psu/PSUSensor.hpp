@@ -68,6 +68,9 @@ class PSUSensor : public Sensor, public std::enable_shared_from_this<PSUSensor>
     void checkThresholds() override;
     unsigned int sensorPollMs = defaultSensorPollMs;
 
+    size_t rejectCount{0};
+    bool rejectLogged{false};
+
     static constexpr size_t warnAfterErrorCount = 10;
 
   public:
