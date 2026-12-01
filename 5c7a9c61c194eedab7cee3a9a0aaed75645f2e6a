@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "ac85ee61_67044e8f",
+        "filename": "src/nvidia-gpu/NvidiaDeviceSupportedCommandCodes.cpp",
+        "patchSetId": 26
+      },
+      "lineNbr": 91,
+      "author": {
+        "id": 1002810
+      },
+      "writtenOn": "2026-12-01T02:32:22Z",
+      "side": 1,
+      "message": "Done, all requests are sent at once and MctpRequester does the queuing.",
+      "parentUuid": "4b21fd73_1a1af6c3",
+      "revId": "5c7a9c61c194eedab7cee3a9a0aaed75645f2e6a",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "b3848269_0f9ce299",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-11-27T05:41:31Z",
       "side": 1,
       "message": "See if we can use std::array instead of std::map for quick look up.",
+      "revId": "5c7a9c61c194eedab7cee3a9a0aaed75645f2e6a",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "3bfb00ce_b129a459",
+        "filename": "src/nvidia-gpu/NvidiaDeviceSupportedCommandCodes.hpp",
+        "patchSetId": 26
+      },
+      "lineNbr": 56,
+      "author": {
+        "id": 1002810
+      },
+      "writtenOn": "2026-12-01T02:32:22Z",
+      "side": 1,
+      "message": "Done. Both are now std::array indexed by message type.",
+      "parentUuid": "b3848269_0f9ce299",
       "revId": "5c7a9c61c194eedab7cee3a9a0aaed75645f2e6a",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
@@ -52,6 +88,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "334b92f0_b79f3f93",
+        "filename": "src/nvidia-gpu/NvidiaGpuClockFrequencyMetric.hpp",
+        "patchSetId": 26
+      },
+      "lineNbr": 24,
+      "author": {
+        "id": 1002810
+      },
+      "writtenOn": "2026-12-01T02:32:22Z",
+      "side": 1,
+      "message": "Done, here and in the other files.",
+      "parentUuid": "5a41fc31_56e3526d",
+      "revId": "5c7a9c61c194eedab7cee3a9a0aaed75645f2e6a",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "d850c235_5723dc1f",
@@ -65,6 +119,24 @@
       "writtenOn": "2026-11-27T05:41:31Z",
       "side": 1,
       "message": "nit: add empty line between these two. Same for other files.",
+      "revId": "5c7a9c61c194eedab7cee3a9a0aaed75645f2e6a",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "d6ee8de7_f7fe4d11",
+        "filename": "src/nvidia-gpu/NvidiaGpuPowerControl.hpp",
+        "patchSetId": 26
+      },
+      "lineNbr": 32,
+      "author": {
+        "id": 1002810
+      },
+      "writtenOn": "2026-12-01T02:32:22Z",
+      "side": 1,
+      "message": "Done, here and in the other files.",
+      "parentUuid": "d850c235_5723dc1f",
       "revId": "5c7a9c61c194eedab7cee3a9a0aaed75645f2e6a",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
