@@ -208,6 +208,40 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
         lg2::error("Bad file descriptor for '{PATH}'", "PATH", path);
         return;
     }
+    if (err == boost::system::errc::wrong_protocol_type && readingStateGood())
+    {
+        // The device answered but its firmware rejected the request: the AMD
+        // APML SB-RMI driver returns EPROTOTYPE for any non-zero SMU mailbox
+        // status, e.g. for a DIMM channel the SMU does not report. A few
+        // rejections in a row count as read errors; a steady rejection marks
+        // the sensor not available instead of an available sensor without a
+        // reading. The BMC cannot tell an empty channel from a populated one
+        // whose reads are rejected, so log the path once.
+        if (rejectCount < errorThreshold)
+        {
+            rejectCount++;
+        }
+        if (rejectCount < errorThreshold)
+        {
+            lg2::error("'{NAME}' read failed", "NAME", name);
+            incrementError();
+        }
+        else
+        {
+            if (!rejectLogged)
+            {
+                lg2::warning("'{NAME}' read rejected by the device ({PATH}), "
+                             "marking the sensor not available",
+                             "NAME", name, "PATH", path);
+                rejectLogged = true;
+            }
+            markAvailable(false);
+            updateValue(std::numeric_limits<double>::quiet_NaN());
+        }
+        restartRead();
+        return;
+    }
+
     if (err || bytesRead == 0)
     {
         if (readingStateGood())
@@ -230,6 +264,8 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
     }
     else
     {
+        rejectCount = 0;
+        rejectLogged = false;
         updateValue((rawValue / sensorFactor) + sensorOffset);
     }
 
