@@ -5,9 +5,11 @@
 #include <boost/asio/steady_timer.hpp>
 #include <gpiod.hpp>
 #include <phosphor-logging/lg2.hpp>
+#include <sdbusplus/asio/object_server.hpp>
 
 #include <memory>
 #include <string>
+#include <vector>
 
 class PresenceGpio
 {
@@ -23,6 +25,13 @@ class PresenceGpio
     {
         return status;
     }
+    void addItemInterface(
+        const std::shared_ptr<sdbusplus::asio::dbus_interface>& item)
+    {
+        std::erase_if(itemInterfaces,
+                      [](const auto& weak) { return weak.expired(); });
+        itemInterfaces.emplace_back(item);
+    }
 
   protected:
     gpiod::line gpioLine;
@@ -30,6 +39,7 @@ class PresenceGpio
     std::string deviceType;
     std::string deviceName;
     std::string gpioName;
+    std::vector<std::weak_ptr<sdbusplus::asio::dbus_interface>> itemInterfaces;
 
     void logPresent(const std::string& device)
     {

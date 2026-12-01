@@ -50,6 +50,14 @@ PresenceGpio::~PresenceGpio()
 void PresenceGpio::updateAndTracePresence(int newValue)
 {
     status = (newValue != 0);
+    for (const auto& weakItem : itemInterfaces)
+    {
+        if (auto item = weakItem.lock())
+        {
+            item->set_property("Present", status);
+        }
+    }
+
     if (status)
     {
         logPresent(deviceName);
