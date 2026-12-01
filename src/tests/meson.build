@@ -40,6 +40,17 @@ test(
 )
 
 test(
+    'test_psu_reject_streak',
+    executable(
+        'test_psu_reject_streak',
+        'test_PSURejectStreak.cpp',
+        dependencies: ut_deps_list,
+        implicit_include_directories: false,
+        include_directories: src_inc,
+    ),
+)
+
+test(
     'test_ipmb',
     executable(
         'test_ipmb',

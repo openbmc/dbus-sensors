@@ -1,6 +1,7 @@
 #pragma once
 
 #include "DeviceMgmt.hpp"
+#include "PSURejectStreak.hpp"
 #include "Thresholds.hpp"
 #include "Utils.hpp"
 #include "sensor.hpp"
@@ -67,6 +68,8 @@ class PSUSensor : public Sensor, public std::enable_shared_from_this<PSUSensor>
     void handleResponse(const boost::system::error_code& err, size_t bytesRead);
     void checkThresholds() override;
     unsigned int sensorPollMs = defaultSensorPollMs;
+
+    PSURejectStreak rejects{errorThreshold};
 
     static constexpr size_t warnAfterErrorCount = 10;
 

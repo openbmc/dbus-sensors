@@ -132,6 +132,7 @@ void PSUSensor::activate(const std::string& newPath,
     path = newPath;
     i2cDevice = newI2CDevice;
     inputDev.open(path, boost::asio::random_access_file::read_only);
+    rejects.reset();
     markAvailable(true);
     setupRead();
 }
@@ -208,8 +209,42 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
         lg2::error("Bad file descriptor for '{PATH}'", "PATH", path);
         return;
     }
+    if (err == boost::system::errc::wrong_protocol_type && readingStateGood())
+    {
+        // The device answered but its firmware rejected the request: the AMD
+        // APML SB-RMI driver returns EPROTOTYPE for any non-zero SMU mailbox
+        // status, e.g. for a DIMM channel the SMU does not report. A few
+        // rejections in a row count as read errors; a steady rejection marks
+        // the sensor not available instead of an available sensor without a
+        // reading. The BMC cannot tell an empty channel from a populated one
+        // whose reads are rejected, so log the path once.
+        switch (rejects.rejected())
+        {
+            case PSURejectStreak::Action::countAsError:
+                lg2::error("'{NAME}' read failed", "NAME", name);
+                incrementError();
+                break;
+            case PSURejectStreak::Action::markUnavailable:
+                if (rejects.firstWarning())
+                {
+                    lg2::warning(
+                        "'{NAME}' read rejected by the device ({PATH}), "
+                        "marking the sensor not available",
+                        "NAME", name, "PATH", path);
+                }
+                markAvailable(false);
+                updateValue(std::numeric_limits<double>::quiet_NaN());
+                break;
+            case PSURejectStreak::Action::none:
+                break;
+        }
+        restartRead();
+        return;
+    }
+
     if (err || bytesRead == 0)
     {
+        rejects.otherOutcome();
         if (readingStateGood())
         {
             lg2::error("'{NAME}' read failed", "NAME", name);
@@ -226,10 +261,12 @@ void PSUSensor::handleResponse(const boost::system::error_code& err,
     if (ret.ec != std::errc())
     {
         lg2::error("Could not parse input from '{PATH}'", "PATH", path);
+        rejects.otherOutcome();
         incrementError();
     }
     else
     {
+        rejects.reset();
         updateValue((rawValue / sensorFactor) + sensorOffset);
     }
 
