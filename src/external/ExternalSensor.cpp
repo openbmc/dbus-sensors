@@ -11,7 +11,6 @@
 
 #include <chrono>
 #include <cmath>
-#include <cstddef>
 #include <functional>
 #include <limits>
 #include <memory>
@@ -52,12 +51,7 @@ ExternalSensor::ExternalSensor(
     sensorInterface = objectServer.add_interface(
         objectPath, "xyz.openbmc_project.Sensor.Value");
 
-    for (const auto& threshold : thresholds)
-    {
-        std::string interface = thresholds::getInterface(threshold.level);
-        thresholdInterfaces[static_cast<size_t>(threshold.level)] =
-            objectServer.add_interface(objectPath, interface);
-    }
+    createThresholdInterfaces(objectServer, objectPath);
 
     association =
         objectServer.add_interface(objectPath, association::interface);

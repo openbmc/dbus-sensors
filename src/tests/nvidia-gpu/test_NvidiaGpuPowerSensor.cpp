@@ -130,6 +130,67 @@ TEST_F(NvidiaGpuPowerSensorTest, ConstructorWithCriticalThreshold)
               100.0);
 }
 
+TEST_F(NvidiaGpuPowerSensorTest,
+       ConstructorWithHighAndLowThresholdsDoesNotLeakInterface)
+{
+    const long baselineConnUses = bus().use_count();
+    const std::string name = "pwr_high_low_thr";
+    {
+        const std::shared_ptr<NvidiaGpuPowerSensor> sensor = createSensor(
+            gpuPowerSensorId, name,
+            {thresholds::Threshold{thresholds::Level::WARNING,
+                                   thresholds::Direction::HIGH, 85.0},
+             thresholds::Threshold{thresholds::Level::WARNING,
+                                   thresholds::Direction::LOW, 10.0},
+             thresholds::Threshold{thresholds::Level::CRITICAL,
+                                   thresholds::Direction::HIGH, 100.0},
+             thresholds::Threshold{thresholds::Level::CRITICAL,
+                                   thresholds::Direction::LOW, 5.0}});
+        const std::string path = powerPath(name);
+
+        EXPECT_EQ(getProperty<double>(
+                      path, "xyz.openbmc_project.Sensor.Threshold.Warning",
+                      "WarningHigh"),
+                  85.0);
+        EXPECT_EQ(getProperty<double>(
+                      path, "xyz.openbmc_project.Sensor.Threshold.Warning",
+                      "WarningLow"),
+                  10.0);
+        EXPECT_EQ(getProperty<double>(
+                      path, "xyz.openbmc_project.Sensor.Threshold.Critical",
+                      "CriticalHigh"),
+                  100.0);
+        EXPECT_EQ(getProperty<double>(
+                      path, "xyz.openbmc_project.Sensor.Threshold.Critical",
+                      "CriticalLow"),
+                  5.0);
+    }
+
+    EXPECT_EQ(bus().use_count(), baselineConnUses);
+}
+
+TEST_F(NvidiaGpuPowerSensorTest, ConstructorIgnoresUnknownThresholdLevel)
+{
+    const long baselineConnUses = bus().use_count();
+    const std::string name = "pwr_unknown_thr";
+    {
+        const std::shared_ptr<NvidiaGpuPowerSensor> sensor = createSensor(
+            gpuPowerSensorId, name,
+            {thresholds::Threshold{thresholds::Level::ERROR,
+                                   thresholds::Direction::HIGH, 1.0},
+             thresholds::Threshold{thresholds::Level::WARNING,
+                                   thresholds::Direction::HIGH, 85.0}});
+        const std::string path = powerPath(name);
+
+        EXPECT_EQ(getProperty<double>(
+                      path, "xyz.openbmc_project.Sensor.Threshold.Warning",
+                      "WarningHigh"),
+                  85.0);
+    }
+
+    EXPECT_EQ(bus().use_count(), baselineConnUses);
+}
+
 // Update — successful power readings
 
 TEST_F(NvidiaGpuPowerSensorTest, UpdateSuccessValidPower)

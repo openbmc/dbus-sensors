@@ -135,6 +135,31 @@ struct Sensor
                thresholds::thresProp.size()>
         thresholdInterfaces;
 
+    void createThresholdInterfaces(sdbusplus::asio::object_server& objectServer,
+                                   const std::string& dbusPath)
+    {
+        for (const auto& threshold : thresholds)
+        {
+            size_t index = static_cast<size_t>(threshold.level);
+            if (index >= thresholdInterfaces.size())
+            {
+                lg2::info("Unknown threshold level");
+                continue;
+            }
+            if (thresholdInterfaces[index])
+            {
+                continue;
+            }
+            std::string interface = thresholds::getInterface(threshold.level);
+            if (interface.empty())
+            {
+                continue;
+            }
+            thresholdInterfaces[index] =
+                objectServer.add_interface(dbusPath, interface);
+        }
+    }
+
     std::shared_ptr<sdbusplus::asio::dbus_interface> getThresholdInterface(
         Level lev)
     {

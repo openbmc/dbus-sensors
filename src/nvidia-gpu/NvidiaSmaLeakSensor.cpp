@@ -20,8 +20,6 @@
 #include <sdbusplus/asio/object_server.hpp>
 #include <sdbusplus/message/native_types.hpp>
 
-#include <array>
-#include <cstddef>
 #include <cstdint>
 #include <functional>
 #include <memory>
@@ -56,12 +54,7 @@ NvidiaSmaLeakSensor::NvidiaSmaLeakSensor(
     sensorInterface = objectServer.add_interface(
         dbusPath, "xyz.openbmc_project.Sensor.Value");
 
-    for (const auto& threshold : thresholds)
-    {
-        std::string interface = thresholds::getInterface(threshold.level);
-        thresholdInterfaces[static_cast<size_t>(threshold.level)] =
-            objectServer.add_interface(dbusPath, interface);
-    }
+    createThresholdInterfaces(objectServer, dbusPath);
 
     association = objectServer.add_interface(dbusPath, association::interface);
 

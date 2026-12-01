@@ -21,7 +21,6 @@
 #include <sdbusplus/asio/connection.hpp>
 #include <sdbusplus/asio/object_server.hpp>
 
-#include <cstddef>
 #include <cstdint>
 #include <limits>
 #include <memory>
@@ -72,12 +71,7 @@ NvidiaGpuEnergySensor::NvidiaGpuEnergySensor(
 
     nvidia_sensor_utils::registerUpdatedTime(sensorInterface);
 
-    for (const auto& threshold : thresholds)
-    {
-        std::string interface = thresholds::getInterface(threshold.level);
-        thresholdInterfaces[static_cast<size_t>(threshold.level)] =
-            objectServer.add_interface(dbusPath, interface);
-    }
+    createThresholdInterfaces(objectServer, dbusPath);
 
     association = objectServer.add_interface(dbusPath, association::interface);
 

@@ -70,12 +70,7 @@ SmbpbiSensor::SmbpbiSensor(
     sensorInterface =
         objectServer.add_interface(sensorPath + name, sensorValueInterface);
 
-    for (const auto& threshold : thresholds)
-    {
-        std::string interface = thresholds::getInterface(threshold.level);
-        thresholdInterfaces[static_cast<size_t>(threshold.level)] =
-            objectServer.add_interface(sensorPath + name, interface);
-    }
+    createThresholdInterfaces(objectServer, sensorPath + name);
     association =
         objectServer.add_interface(sensorPath + name, association::interface);
 

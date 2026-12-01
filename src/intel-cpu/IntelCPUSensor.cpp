@@ -86,13 +86,7 @@ IntelCPUSensor::IntelCPUSensor(
 
             sensorInterface = objectServer.add_interface(
                 interfacePath, "xyz.openbmc_project.Sensor.Value");
-            for (const auto& threshold : thresholds)
-            {
-                std::string interface =
-                    thresholds::getInterface(threshold.level);
-                thresholdInterfaces[static_cast<size_t>(threshold.level)] =
-                    objectServer.add_interface(interfacePath, interface);
-            }
+            createThresholdInterfaces(objectServer, interfacePath);
             association = objectServer.add_interface(interfacePath,
                                                      association::interface);
 
