@@ -190,6 +190,8 @@ static ssize_t processBasicQueryStream(FileHandle& in, FileHandle& out)
 
             cursor += egress;
         }
+
+        resp.clear();
     }
 
     return rc;
