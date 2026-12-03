@@ -1,6 +1,23 @@
 {
   "comments": [
     {
+      "unresolved": true,
+      "key": {
+        "uuid": "e72db205_fbd1e8e5",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 2
+      },
+      "lineNbr": 14,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-03T11:55:28Z",
+      "side": 1,
+      "message": "Why is this URL split across lines in an unusable way?",
+      "revId": "59d0fc04a43feb02be325e02fe5041e5643c3f14",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": false,
       "key": {
         "uuid": "9d71c829_4af83e63",
