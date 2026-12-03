@@ -24,6 +24,30 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "8e7e3117_43295661",
+        "filename": "src/psu/PSUSensorMain.cpp",
+        "patchSetId": 17
+      },
+      "lineNbr": 507,
+      "author": {
+        "id": 1001127
+      },
+      "writtenOn": "2026-12-03T05:36:11Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "8bc2506b_454176c6",
+      "range": {
+        "startLine": 507,
+        "startChar": 0,
+        "endLine": 507,
+        "endChar": 2
+      },
+      "revId": "f868818cdfbaff0e40cc4f7ce41eede3864eb83b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "5a2b43f3_63cbfa17",
@@ -37,6 +61,24 @@
       "writtenOn": "2026-11-29T12:49:09Z",
       "side": 1,
       "message": "Could sensor reads be deferred until the initial firmware-state query completes? If psusensor restarts while a device is already updating, sensor discovery may finish before GetManagedObjects, allowing reads before the active update is detected. A test covering restart during an active update would help verify this ordering.",
+      "revId": "f868818cdfbaff0e40cc4f7ce41eede3864eb83b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "e3fe1713_cbc888db",
+        "filename": "src/psu/PSUSensorMain.cpp",
+        "patchSetId": 17
+      },
+      "lineNbr": 1612,
+      "author": {
+        "id": 1001127
+      },
+      "writtenOn": "2026-12-03T05:36:11Z",
+      "side": 1,
+      "message": "Done. A device with FirmwareInfo is not probed before the initial\nfirmware-state query completes, unless its Activation is already known.",
+      "parentUuid": "5a2b43f3_63cbfa17",
       "revId": "f868818cdfbaff0e40cc4f7ce41eede3864eb83b",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
