@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "b11a4eb7_23b25247",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 34
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-03T08:27:47Z",
+      "side": 1,
+      "message": "Sure, I dropped them as I drop the deferred reply feature.\nI have add the tests back to cover the part you mentioned in PS35.",
+      "parentUuid": "ee05cb2c_dc01daab",
+      "revId": "6852421c8c0c9d0355d5d76acf5fc761548a43e1",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "5833989f_482e515b",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-03T08:09:38Z",
       "side": 1,
       "message": "Reset no longer shares the gate with Set since PS21, so a pending set can overwrite it. Was that intended?",
+      "revId": "6852421c8c0c9d0355d5d76acf5fc761548a43e1",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "24ae39ac_c2711b11",
+        "filename": "src/nvidia-gpu/NvidiaGpuClockSpeedControl.cpp",
+        "patchSetId": 34
+      },
+      "lineNbr": 431,
+      "author": {
+        "id": 1002885
+      },
+      "writtenOn": "2026-12-03T08:27:47Z",
+      "side": 1,
+      "message": "Thanks for the catching, I have restored it in PS35 with `clockLimitBusy()`.",
+      "parentUuid": "5833989f_482e515b",
       "revId": "6852421c8c0c9d0355d5d76acf5fc761548a43e1",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
