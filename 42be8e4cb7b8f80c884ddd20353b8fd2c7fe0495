@@ -375,6 +375,30 @@
       },
       "revId": "42be8e4cb7b8f80c884ddd20353b8fd2c7fe0495",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "f3a5a92f_916ba084",
+        "filename": "src/psu/PSUSensorMain.cpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 362,
+      "author": {
+        "id": 1001127
+      },
+      "writtenOn": "2026-12-03T06:07:29Z",
+      "side": 1,
+      "message": "Done. The updater now links each software object to the exact entity-manager record through the \"configured_by\" association (phosphor-bmc-code-mgmt/+/92093)",
+      "parentUuid": "67cf9d1c_c2a6a456",
+      "range": {
+        "startLine": 360,
+        "startChar": 0,
+        "endLine": 362,
+        "endChar": 49
+      },
+      "revId": "42be8e4cb7b8f80c884ddd20353b8fd2c7fe0495",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }

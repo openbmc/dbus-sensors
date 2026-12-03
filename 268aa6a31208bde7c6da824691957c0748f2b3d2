@@ -121,6 +121,30 @@
       },
       "revId": "268aa6a31208bde7c6da824691957c0748f2b3d2",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "12f07b6d_a341c40e",
+        "filename": "src/psu/PSUSensorMain.cpp",
+        "patchSetId": 12
+      },
+      "lineNbr": 514,
+      "author": {
+        "id": 1001127
+      },
+      "writtenOn": "2026-12-03T06:07:29Z",
+      "side": 1,
+      "message": "Removed. The software object now points to the device\u0027s exposes record\nthrough its \"configured_by\" association, so no lookup is needed.",
+      "parentUuid": "0d101e85_b2ded1bc",
+      "range": {
+        "startLine": 508,
+        "startChar": 0,
+        "endLine": 514,
+        "endChar": 58
+      },
+      "revId": "268aa6a31208bde7c6da824691957c0748f2b3d2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
