@@ -180,6 +180,24 @@
     {
       "unresolved": true,
       "key": {
+        "uuid": "ced22c07_b53f1e20",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 5
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1001127
+      },
+      "writtenOn": "2026-12-03T06:38:13Z",
+      "side": 1,
+      "message": "Reworked:\n- Whether to pause is decided per device type in code (pauseOnUpdate in the sensor type table), not in the EM config.\n- The firmware properties are embedded in the device\u0027s own exposes record (entity-manager/+/83964), so there is one record per device, and the updater links its software object to that record through \"configured_by\" (phosphor-bmc-code-mgmt/+/92093).\n- For a read in flight when the update starts, the updater waits 1 second after setting Activating (phosphor-bmc-code-mgmt/+/85233).",
+      "parentUuid": "f8433bf3_234a964b",
+      "revId": "42be8e4cb7b8f80c884ddd20353b8fd2c7fe0495",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
         "uuid": "f4ecfe6e_790e8bad",
         "filename": "src/psu/PSUSensorMain.cpp",
         "patchSetId": 5
