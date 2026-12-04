@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "b051e7fc_f5a25141",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-04T16:46:13Z",
+      "side": 1,
+      "message": "This is trivial enough... going to merge it.",
+      "revId": "7a77f097808baadc0fc91b9c6e0c7fa33cca449e",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
