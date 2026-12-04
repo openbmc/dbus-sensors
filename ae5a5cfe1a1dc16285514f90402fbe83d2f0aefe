@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "d9db1b56_72b32ee0",
+        "filename": "src/GPIInterface.hpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 39,
+      "author": {
+        "id": 1001758
+      },
+      "writtenOn": "2026-12-04T19:43:38Z",
+      "side": 1,
+      "message": "No need to mention valve specific here. Lets keep the description generic.",
+      "revId": "ae5a5cfe1a1dc16285514f90402fbe83d2f0aefe",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "8e6a80fd_b47c9691",
+        "filename": "src/GPIInterface.hpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 52,
+      "author": {
+        "id": 1001758
+      },
+      "writtenOn": "2026-12-04T19:43:38Z",
+      "side": 1,
+      "message": "Why do you need a new public API for this? Lets handle this internally via start and existing internal APIs. You can define a new private function for fdio timeout handling as thats the only new thing, isn\u0027t it ?",
+      "revId": "ae5a5cfe1a1dc16285514f90402fbe83d2f0aefe",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
