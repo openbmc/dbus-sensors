@@ -91,6 +91,7 @@ enum class PcieLinkCommands : uint8_t
     QueryScalarGroupTelemetryV1 = 0x04,
     ListPCIePorts = 0x07,
     QueryScalarGroupTelemetryV2 = 0x24,
+    QueryVectorDataSourcesV2 = 0x26,
 };
 
 enum class PcieScalarGroupId : uint8_t
@@ -106,6 +107,12 @@ enum class PcieScalarGroupId : uint8_t
     PerLaneErrorCounts = 8,
     AerStatus = 9,
     OutboundTlpCounters = 10,
+};
+
+enum class PcieVectorGroupId : uint8_t
+{
+    Equalization = 0,
+    CdrErrorCounts = 1,
 };
 
 enum class DeviceIdentification : uint8_t
@@ -255,6 +262,9 @@ constexpr size_t queryScalarGroupTelemetryV1RequestSize =
 
 constexpr size_t queryScalarGroupTelemetryV2RequestSize =
     ocp::accelerator_management::commonRequestSize + 3;
+
+constexpr size_t queryVectorDataSourcesV2RequestSize =
+    ocp::accelerator_management::commonRequestSize + 5;
 
 constexpr size_t getPortNetworkAddressesRequestSize =
     ocp::accelerator_management::commonRequestSize + 2;
@@ -518,6 +528,16 @@ int decodeQueryScalarGroupTelemetryV2Response(
     std::span<const uint8_t> buf,
     ocp::accelerator_management::CompletionCode& cc, uint16_t& reasonCode,
     size_t& numTelemetryValues, std::vector<uint32_t>& telemetryValues);
+
+int encodeQueryVectorDataSourcesV2Request(
+    uint8_t instanceId, PciePortType portType, uint8_t upstreamPortNumber,
+    uint8_t portNumber, PcieVectorGroupId groupId, uint8_t selector0,
+    uint8_t selector1, std::span<uint8_t> buf);
+
+int decodeQueryVectorDataSourcesV2Response(
+    std::span<const uint8_t> buf,
+    ocp::accelerator_management::CompletionCode& cc, uint16_t& reasonCode,
+    size_t& numValues, std::vector<uint32_t>& values);
 
 int encodeListPciePortsRequest(uint8_t instanceId, std::span<uint8_t> buf);
 

@@ -1516,6 +1516,46 @@ int decodeQueryScalarGroupTelemetryV2Response(
         reasonCode, numTelemetryValues, telemetryValues);
 }
 
+int encodeQueryVectorDataSourcesV2Request(
+    uint8_t instanceId, PciePortType portType, uint8_t upstreamPortNumber,
+    uint8_t portNumber, PcieVectorGroupId groupId, uint8_t selector0,
+    uint8_t selector1, std::span<uint8_t> buf)
+{
+    PackBuffer buffer(buf);
+
+    const int rc = encodeRequestCommonHeader(
+        buffer, MessageType::PCIE_LINK,
+        static_cast<uint8_t>(PcieLinkCommands::QueryVectorDataSourcesV2),
+        instanceId);
+
+    if (rc != 0)
+    {
+        return rc;
+    }
+
+    const uint8_t dataSize = 5;
+    buffer.pack(dataSize);
+    const uint8_t encodedUpstreamPortNumber =
+        (static_cast<uint8_t>(portType) << 7) | (upstreamPortNumber & 0x7F);
+    buffer.pack(encodedUpstreamPortNumber);
+    buffer.pack(portNumber);
+    buffer.pack(static_cast<uint8_t>(groupId));
+    buffer.pack(selector0);
+    buffer.pack(selector1);
+
+    return buffer.getError();
+}
+
+int decodeQueryVectorDataSourcesV2Response(
+    std::span<const uint8_t> buf,
+    ocp::accelerator_management::CompletionCode& cc, uint16_t& reasonCode,
+    size_t& numValues, std::vector<uint32_t>& values)
+{
+    return decodeQueryScalarGroupTelemetryResponseImpl(
+        buf, static_cast<uint8_t>(PcieLinkCommands::QueryVectorDataSourcesV2),
+        cc, reasonCode, numValues, values);
+}
+
 int encodeListPciePortsRequest(uint8_t instanceId, std::span<uint8_t> buf)
 {
     PackBuffer buffer(buf);
