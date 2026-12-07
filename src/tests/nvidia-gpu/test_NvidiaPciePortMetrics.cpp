@@ -272,6 +272,24 @@ TEST_F(NvidiaPciePortTlpCountersTest, UpdatePublishesCounters)
     EXPECT_EQ(metricValue(dev, "np_credit_exhaustion_drops"), 11.0);
 }
 
+TEST_F(NvidiaPciePortTlpCountersTest, UpdatePublishesInboundCounters)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith(
+            {}, buildMetricsTelemetryResponse(
+                    {0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 500, 1, 3})));
+
+    const std::string dev = "pcie_tlp_inbound";
+    const std::shared_ptr<NvidiaPciePortMetrics> metrics = createCounters(dev);
+    metrics->update();
+
+    EXPECT_EQ(metricValue(dev, "inbound_completion_tlp_count"), 500.0);
+    EXPECT_EQ(metricValue(dev, "inbound_completion_tlp_bytes"),
+              static_cast<double>(((uint64_t{1} << 32) | 3) * 4));
+    EXPECT_EQ(metricUnit(dev, "inbound_completion_tlp_bytes"),
+              "xyz.openbmc_project.Metric.Value.Unit.Bytes");
+}
+
 TEST_F(NvidiaPciePortTlpCountersTest, ConstructorPublishesUnits)
 {
     const std::string dev = "pcie_tlp_unit";

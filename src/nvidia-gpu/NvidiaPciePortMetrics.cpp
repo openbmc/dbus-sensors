@@ -316,6 +316,9 @@ std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortTlpCounters(
             {8, "/pcie/tag_unavailability_drops", metricUnitCount},
             {9, "/pcie/completion_credit_exhaustion_drops", metricUnitCount},
             {10, "/pcie/np_credit_exhaustion_drops", metricUnitCount},
+            {11, "/pcie/inbound_completion_tlp_count", metricUnitCount},
+            {13, "/pcie/inbound_completion_tlp_bytes", metricUnitBytes, 12,
+             bytesPerDword},
         },
         deviceType);
 }
