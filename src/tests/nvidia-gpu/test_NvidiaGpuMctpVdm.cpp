@@ -2202,6 +2202,129 @@ TEST_F(GpuMctpVdmTests, DecodeQueryScalarGroupTelemetryV2ResponseInvalidSize)
     EXPECT_EQ(result, EINVAL);
 }
 
+TEST_F(GpuMctpVdmTests, EncodeQueryVectorDataSourcesV2RequestSuccess)
+{
+    const uint8_t instanceId = 7;
+    const gpu::PciePortType portType = gpu::PciePortType::DOWNSTREAM;
+    const uint8_t upstreamPortNumber = 1;
+    const uint8_t portNumber = 2;
+    const uint8_t speedCode = 5;
+    const uint8_t lane = 15;
+    std::array<uint8_t, gpu::queryVectorDataSourcesV2RequestSize> buf{};
+
+    int result = gpu::encodeQueryVectorDataSourcesV2Request(
+        instanceId, portType, upstreamPortNumber, portNumber,
+        gpu::PcieVectorGroupId::CdrErrorCounts, speedCode, lane, buf);
+
+    EXPECT_EQ(result, 0);
+
+    UnpackBuffer ubuf(std::span<const uint8_t>(buf.data(), buf.size()));
+    ocp::accelerator_management::MessageType msgType{};
+    uint8_t unpackedInstanceId = 0;
+    uint8_t unpackedMsgType = 0;
+    EXPECT_EQ(ocp::accelerator_management::unpackHeader(
+                  ubuf, gpu::nvidiaPciVendorId, msgType, unpackedInstanceId,
+                  unpackedMsgType),
+              0);
+    EXPECT_EQ(msgType, ocp::accelerator_management::MessageType::REQUEST);
+    EXPECT_EQ(unpackedMsgType,
+              static_cast<uint8_t>(gpu::MessageType::PCIE_LINK));
+    uint8_t command = 0;
+    ubuf.unpack(command);
+    EXPECT_EQ(command, static_cast<uint8_t>(
+                           gpu::PcieLinkCommands::QueryVectorDataSourcesV2));
+    uint8_t dataSize = 0;
+    ubuf.unpack(dataSize);
+    EXPECT_EQ(dataSize, 5);
+    uint8_t unpackedUpstream = 0;
+    ubuf.unpack(unpackedUpstream);
+    EXPECT_EQ(unpackedUpstream, 0x81);
+    uint8_t unpackedPortNumber = 0;
+    ubuf.unpack(unpackedPortNumber);
+    EXPECT_EQ(unpackedPortNumber, portNumber);
+    uint8_t unpackedGroupId = 0;
+    ubuf.unpack(unpackedGroupId);
+    EXPECT_EQ(unpackedGroupId,
+              static_cast<uint8_t>(gpu::PcieVectorGroupId::CdrErrorCounts));
+    uint8_t unpackedSelector0 = 0;
+    ubuf.unpack(unpackedSelector0);
+    EXPECT_EQ(unpackedSelector0, speedCode);
+    uint8_t unpackedSelector1 = 0;
+    ubuf.unpack(unpackedSelector1);
+    EXPECT_EQ(unpackedSelector1, lane);
+    EXPECT_EQ(ubuf.getError(), 0);
+}
+
+TEST_F(GpuMctpVdmTests, EncodeQueryVectorDataSourcesV2RequestInvalidSize)
+{
+    std::array<uint8_t, gpu::queryVectorDataSourcesV2RequestSize - 1> buf{};
+
+    int result = gpu::encodeQueryVectorDataSourcesV2Request(
+        0, gpu::PciePortType::UPSTREAM, 0, 0,
+        gpu::PcieVectorGroupId::CdrErrorCounts, 0, 0, buf);
+
+    EXPECT_EQ(result, EINVAL);
+}
+
+TEST_F(GpuMctpVdmTests, DecodeQueryVectorDataSourcesV2ResponseSuccess)
+{
+    std::vector<uint8_t> buf(64);
+    PackBuffer pbuf(buf);
+    ocp::accelerator_management::packHeader(
+        pbuf, gpu::nvidiaPciVendorId,
+        ocp::accelerator_management::MessageType::RESPONSE, 10,
+        static_cast<uint8_t>(gpu::MessageType::PCIE_LINK));
+    pbuf.pack(
+        static_cast<uint8_t>(gpu::PcieLinkCommands::QueryVectorDataSourcesV2));
+    pbuf.pack(static_cast<uint8_t>(
+        ocp::accelerator_management::CompletionCode::SUCCESS));
+    pbuf.pack(static_cast<uint16_t>(0));
+    pbuf.pack(static_cast<uint16_t>(sizeof(uint32_t)));
+    pbuf.pack(static_cast<uint32_t>(42));
+    ASSERT_EQ(pbuf.getError(), 0);
+
+    ocp::accelerator_management::CompletionCode cc{};
+    uint16_t reasonCode{};
+    size_t numValues{};
+    std::vector<uint32_t> values{};
+
+    int result = gpu::decodeQueryVectorDataSourcesV2Response(
+        buf, cc, reasonCode, numValues, values);
+
+    EXPECT_EQ(result, 0);
+    EXPECT_EQ(cc, ocp::accelerator_management::CompletionCode::SUCCESS);
+    ASSERT_EQ(numValues, 1U);
+    EXPECT_EQ(values[0], 42U);
+}
+
+TEST_F(GpuMctpVdmTests, DecodeQueryVectorDataSourcesV2ResponseWrongCommand)
+{
+    std::vector<uint8_t> buf(64);
+    PackBuffer pbuf(buf);
+    ocp::accelerator_management::packHeader(
+        pbuf, gpu::nvidiaPciVendorId,
+        ocp::accelerator_management::MessageType::RESPONSE, 10,
+        static_cast<uint8_t>(gpu::MessageType::PCIE_LINK));
+    pbuf.pack(static_cast<uint8_t>(
+        gpu::PcieLinkCommands::QueryScalarGroupTelemetryV2));
+    pbuf.pack(static_cast<uint8_t>(
+        ocp::accelerator_management::CompletionCode::SUCCESS));
+    pbuf.pack(static_cast<uint16_t>(0));
+    pbuf.pack(static_cast<uint16_t>(sizeof(uint32_t)));
+    pbuf.pack(static_cast<uint32_t>(42));
+    ASSERT_EQ(pbuf.getError(), 0);
+
+    ocp::accelerator_management::CompletionCode cc{};
+    uint16_t reasonCode{};
+    size_t numValues{};
+    std::vector<uint32_t> values{};
+
+    int result = gpu::decodeQueryVectorDataSourcesV2Response(
+        buf, cc, reasonCode, numValues, values);
+
+    EXPECT_EQ(result, EINVAL);
+}
+
 TEST_F(GpuMctpVdmTests, EncodeListPciePortsRequestSuccess)
 {
     const uint8_t instanceId = 11;
