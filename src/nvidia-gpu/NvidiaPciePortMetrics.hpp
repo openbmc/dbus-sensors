@@ -116,7 +116,7 @@ std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortCounters(
     sdbusplus::asio::object_server& objectServer,
     gpu::DeviceIdentification deviceType);
 
-std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortL0ToRecoveryCount(
+std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortRecoveryCounters(
     std::shared_ptr<sdbusplus::asio::connection>& conn,
     mctp::MctpRequester& mctpRequester, const std::string& name,
     const std::string& pcieDeviceName, const std::string& path, uint8_t eid,

@@ -284,7 +284,7 @@ void PcieDevice::makeSensors()
             gpu::PciePortType::UPSTREAM, i, 0, objectServer,
             gpu::DeviceIdentification::DEVICE_PCIE));
 
-        pciePortMetrics.emplace_back(makeNvidiaPciePortL0ToRecoveryCount(
+        pciePortMetrics.emplace_back(makeNvidiaPciePortRecoveryCounters(
             conn, mctpRequester, portName, pcieDeviceName, path, eid,
             gpu::PciePortType::UPSTREAM, i, 0, objectServer,
             gpu::DeviceIdentification::DEVICE_PCIE));
@@ -314,7 +314,7 @@ void PcieDevice::makeSensors()
                 gpu::PciePortType::DOWNSTREAM, i, downstreamPortIndex,
                 objectServer, gpu::DeviceIdentification::DEVICE_PCIE));
 
-            pciePortMetrics.emplace_back(makeNvidiaPciePortL0ToRecoveryCount(
+            pciePortMetrics.emplace_back(makeNvidiaPciePortRecoveryCounters(
                 conn, mctpRequester, portName, pcieDeviceName, path, eid,
                 gpu::PciePortType::DOWNSTREAM, i, downstreamPortIndex,
                 objectServer, gpu::DeviceIdentification::DEVICE_PCIE));

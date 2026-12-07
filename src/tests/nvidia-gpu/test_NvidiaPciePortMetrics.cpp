@@ -319,4 +319,95 @@ TEST_F(NvidiaPciePortTlpCountersTest, UpdateRequestsOutboundTlpGroup)
         static_cast<uint8_t>(gpu::PcieScalarGroupId::OutboundTlpCounters));
 }
 
+class NvidiaPciePortErrorCountersTest : public MctpMockTestBase
+{
+  protected:
+    static std::string metricPath(const std::string& pcieDeviceName,
+                                  const std::string& metric)
+    {
+        return "/xyz/openbmc_project/metric/port_" + pcieDeviceName +
+               "_Port_0/pcie/" + metric;
+    }
+
+    static double metricValue(const std::string& pcieDeviceName,
+                              const std::string& metric)
+    {
+        return getProperty<double>(metricPath(pcieDeviceName, metric),
+                                   "xyz.openbmc_project.Metric.Value", "Value");
+    }
+};
+
+TEST_F(NvidiaPciePortErrorCountersTest, RecoveryCountersUpdatePcieMetrics)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith(
+            {}, buildMetricsTelemetryResponse({5, 6, 7, 8, 9})));
+
+    const std::string dev = "pcie_recovery_upd";
+    const std::shared_ptr<NvidiaPciePortMetrics> metrics =
+        makeNvidiaPciePortRecoveryCounters(
+            bus(), requester(), "Port_0", dev, "/test/pcie/" + dev,
+            test_utils::defaultEid, gpu::PciePortType::DOWNSTREAM,
+            defaultUpstreamPortNumber, defaultPortNumber, objects(),
+            gpu::DeviceIdentification::DEVICE_PCIE);
+    metrics->update();
+
+    EXPECT_EQ(metricValue(dev, "l0_to_recovery_count"), 5.0);
+    EXPECT_EQ(metricValue(dev, "training_sequence_error_count"), 7.0);
+    EXPECT_EQ(metricValue(dev, "framing_error_count"), 8.0);
+    EXPECT_EQ(metricValue(dev, "link_down_count"), 9.0);
+}
+
+TEST_F(NvidiaPciePortErrorCountersTest, RecoveryCountersGpuOmitsPcieMetrics)
+{
+    const std::string dev = "gpu_recovery";
+    const std::shared_ptr<NvidiaPciePortMetrics> metrics =
+        makeNvidiaPciePortRecoveryCounters(
+            bus(), requester(), "Port_0", dev, "/test/gpu/" + dev,
+            test_utils::defaultEid, gpu::PciePortType::UPSTREAM,
+            defaultUpstreamPortNumber, defaultPortNumber, objects(),
+            gpu::DeviceIdentification::DEVICE_GPU);
+
+    EXPECT_NO_THROW(metricValue(dev, "l0_to_recovery_count"));
+    EXPECT_THROW(metricValue(dev, "training_sequence_error_count"),
+                 sdbusplus::exception_t);
+    EXPECT_THROW(metricValue(dev, "framing_error_count"),
+                 sdbusplus::exception_t);
+    EXPECT_THROW(metricValue(dev, "link_down_count"), sdbusplus::exception_t);
+}
+
+TEST_F(NvidiaPciePortErrorCountersTest, DetailedCountersUpdateDllpCrcErrors)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith(
+            {}, buildMetricsTelemetryResponse({0, 1, 2, 3, 4, 5, 6, 70})));
+
+    const std::string dev = "pcie_detailed_upd";
+    const std::shared_ptr<NvidiaPciePortMetrics> metrics =
+        makeNvidiaPciePortCounters(
+            bus(), requester(), "Port_0", dev, "/test/pcie/" + dev,
+            test_utils::defaultEid, gpu::PciePortType::DOWNSTREAM,
+            defaultUpstreamPortNumber, defaultPortNumber, objects(),
+            gpu::DeviceIdentification::DEVICE_PCIE);
+    metrics->update();
+
+    EXPECT_EQ(metricValue(dev, "replay_count"), 6.0);
+    EXPECT_EQ(metricValue(dev, "dllp_crc_error_count"), 70.0);
+}
+
+TEST_F(NvidiaPciePortErrorCountersTest, DetailedCountersGpuOmitsDllpCrcErrors)
+{
+    const std::string dev = "gpu_detailed";
+    const std::shared_ptr<NvidiaPciePortMetrics> metrics =
+        makeNvidiaPciePortCounters(
+            bus(), requester(), "Port_0", dev, "/test/gpu/" + dev,
+            test_utils::defaultEid, gpu::PciePortType::UPSTREAM,
+            defaultUpstreamPortNumber, defaultPortNumber, objects(),
+            gpu::DeviceIdentification::DEVICE_GPU);
+
+    EXPECT_NO_THROW(metricValue(dev, "replay_count"));
+    EXPECT_THROW(metricValue(dev, "dllp_crc_error_count"),
+                 sdbusplus::exception_t);
+}
+
 } // namespace

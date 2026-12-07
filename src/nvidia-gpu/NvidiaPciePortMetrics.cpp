@@ -245,20 +245,25 @@ std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortCounters(
     sdbusplus::asio::object_server& objectServer,
     gpu::DeviceIdentification deviceType)
 {
+    std::vector<NvidiaMetricInfo> metricsInfo{
+        {1, "/pcie/nak_received_count", metricUnitCount},
+        {2, "/pcie/nak_sent_count", metricUnitCount},
+        {4, "/pcie/replay_rollover_count", metricUnitCount},
+        {6, "/pcie/replay_count", metricUnitCount},
+    };
+    if (deviceType == gpu::DeviceIdentification::DEVICE_PCIE)
+    {
+        metricsInfo.push_back(
+            {7, "/pcie/dllp_crc_error_count", metricUnitCount});
+    }
+
     return std::make_shared<NvidiaPciePortMetrics>(
         conn, mctpRequester, name, pcieDeviceName, path, eid, portType,
         upstreamPortNumber, portNumber, objectServer,
-        gpu::PcieScalarGroupId::DetailedErrorCounters,
-        std::vector<NvidiaMetricInfo>{
-            {1, "/pcie/nak_received_count", metricUnitCount},
-            {2, "/pcie/nak_sent_count", metricUnitCount},
-            {4, "/pcie/replay_rollover_count", metricUnitCount},
-            {6, "/pcie/replay_count", metricUnitCount},
-        },
-        deviceType);
+        gpu::PcieScalarGroupId::DetailedErrorCounters, metricsInfo, deviceType);
 }
 
-std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortL0ToRecoveryCount(
+std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortRecoveryCounters(
     std::shared_ptr<sdbusplus::asio::connection>& conn,
     mctp::MctpRequester& mctpRequester, const std::string& name,
     const std::string& pcieDeviceName, const std::string& path, uint8_t eid,
@@ -266,14 +271,22 @@ std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortL0ToRecoveryCount(
     sdbusplus::asio::object_server& objectServer,
     gpu::DeviceIdentification deviceType)
 {
+    std::vector<NvidiaMetricInfo> metricsInfo{
+        {0, "/pcie/l0_to_recovery_count", metricUnitCount},
+    };
+    if (deviceType == gpu::DeviceIdentification::DEVICE_PCIE)
+    {
+        metricsInfo.push_back(
+            {2, "/pcie/training_sequence_error_count", metricUnitCount});
+        metricsInfo.push_back(
+            {3, "/pcie/framing_error_count", metricUnitCount});
+        metricsInfo.push_back({4, "/pcie/link_down_count", metricUnitCount});
+    }
+
     return std::make_shared<NvidiaPciePortMetrics>(
         conn, mctpRequester, name, pcieDeviceName, path, eid, portType,
         upstreamPortNumber, portNumber, objectServer,
-        gpu::PcieScalarGroupId::RecoveryCounter,
-        std::vector<NvidiaMetricInfo>{
-            {0, "/pcie/l0_to_recovery_count", metricUnitCount},
-        },
-        deviceType);
+        gpu::PcieScalarGroupId::RecoveryCounter, metricsInfo, deviceType);
 }
 
 std::shared_ptr<NvidiaPciePortMetrics> makeNvidiaPciePortTlpCounters(
