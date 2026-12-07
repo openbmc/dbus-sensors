@@ -1,0 +1,9 @@
+Code-Review+1: Mayank Metha <mayank.metha@intel.com>
+Code-Review+1: Saravanan Palanisamy <saravanan.palanisamy@linux.intel.com>
+Code-Review+2: Patrick Williams <patrick@stwcx.xyz>
+Code-Review+1: Praveen Balakrishnan Vasantha <praveenbv@ami.com>
+Verified+1: OpenBMC CI <openbmcbump-ci@yahoo.com>
+Reviewed-on: https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/96267
+Comments-Total: 10
+Project: openbmc/dbus-sensors
+Branch: refs/heads/master
