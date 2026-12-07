@@ -34,6 +34,7 @@ gpusensor_sources = files(
     'NvidiaPcieFunction.cpp',
     'NvidiaPcieInterface.cpp',
     'NvidiaPciePort.cpp',
+    'NvidiaPciePortCdrErrors.cpp',
     'NvidiaPciePortMetrics.cpp',
     'NvidiaSmaDevice.cpp',
     'NvidiaSmaLeakSensor.cpp',
