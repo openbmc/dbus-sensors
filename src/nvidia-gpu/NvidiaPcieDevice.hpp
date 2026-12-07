@@ -14,6 +14,7 @@
 
 #include <NvidiaEthPort.hpp>
 #include <NvidiaPciePort.hpp>
+#include <NvidiaPciePortCdrErrors.hpp>
 #include <NvidiaPciePortMetrics.hpp>
 #include <boost/asio/io_context.hpp>
 #include <boost/asio/steady_timer.hpp>
@@ -113,6 +114,7 @@ class PcieDevice : public std::enable_shared_from_this<PcieDevice>
 
     std::vector<std::shared_ptr<NvidiaPciePortInfo>> pciePorts;
     std::vector<std::shared_ptr<NvidiaPciePortMetrics>> pciePortMetrics;
+    std::vector<std::shared_ptr<NvidiaPciePortCdrErrors>> pciePortCdrErrors;
 
     std::shared_ptr<sdbusplus::asio::dbus_interface> networkAdapterInterface;
     std::shared_ptr<sdbusplus::asio::dbus_interface>
