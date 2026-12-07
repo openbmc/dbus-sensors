@@ -18,6 +18,7 @@
 
 #include <MctpRequester.hpp>
 #include <NvidiaDeviceSupportedCommandCodes.hpp>
+#include <NvidiaPciePortCdrErrors.hpp>
 #include <OcpMctpVdm.hpp>
 #include <boost/asio/io_context.hpp>
 #include <phosphor-logging/lg2.hpp>
@@ -299,6 +300,11 @@ void PcieDevice::makeSensors()
             gpu::PciePortType::UPSTREAM, i, 0, objectServer,
             gpu::DeviceIdentification::DEVICE_PCIE));
 
+        pciePortCdrErrors.emplace_back(
+            std::make_shared<NvidiaPciePortCdrErrors>(
+                mctpRequester, portName, pcieDeviceName, eid,
+                gpu::PciePortType::UPSTREAM, i, 0, objectServer));
+
         for (uint64_t j = 0; j < pcieDeviceInfo.numDownstreamPorts[i]; ++j)
         {
             const std::string portName =
@@ -328,6 +334,12 @@ void PcieDevice::makeSensors()
                 conn, mctpRequester, portName, pcieDeviceName, path, eid,
                 gpu::PciePortType::DOWNSTREAM, i, downstreamPortIndex,
                 objectServer, gpu::DeviceIdentification::DEVICE_PCIE));
+
+            pciePortCdrErrors.emplace_back(
+                std::make_shared<NvidiaPciePortCdrErrors>(
+                    mctpRequester, portName, pcieDeviceName, eid,
+                    gpu::PciePortType::DOWNSTREAM, i, downstreamPortIndex,
+                    objectServer));
 
             ++downstreamPortIndex;
         }
@@ -366,6 +378,15 @@ void PcieDevice::readRoundRobin()
         for (auto& portMetrics : pciePortMetrics)
         {
             portMetrics->update();
+        }
+    }
+
+    if (supportedCommands->supports(NvidiaPciePortMetrics::requiredCommandV2) &&
+        supportedCommands->supports(NvidiaPciePortCdrErrors::requiredCommand))
+    {
+        for (auto& cdrErrors : pciePortCdrErrors)
+        {
+            cdrErrors->update();
         }
     }
 
