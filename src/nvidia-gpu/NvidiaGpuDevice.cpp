@@ -382,7 +382,7 @@ void GpuDevice::makeSensors()
         gpu::PciePortType::UPSTREAM, 0, 0, objectServer,
         gpu::DeviceIdentification::DEVICE_GPU));
 
-    pciePortMetrics.emplace_back(makeNvidiaPciePortL0ToRecoveryCount(
+    pciePortMetrics.emplace_back(makeNvidiaPciePortRecoveryCounters(
         conn, mctpRequester, "UP_0", name, path, eid,
         gpu::PciePortType::UPSTREAM, 0, 0, objectServer,
         gpu::DeviceIdentification::DEVICE_GPU));
