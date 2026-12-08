@@ -177,6 +177,9 @@ bool DbusMockTestBase::pumpIoUntil(const std::function<bool()>& done,
 
     while (!done())
     {
+        // The read loop only waits for POLLIN, so messages left queued by a
+        // full socket are never sent unless we flush them here.
+        conn->flush();
         if (std::chrono::steady_clock::now() >= deadline)
         {
             return false;
