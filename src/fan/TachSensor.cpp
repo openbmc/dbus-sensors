@@ -230,7 +230,7 @@ RedundancySensor::RedundancySensor(size_t count,
 {
     createAssociation(association, sensorConfiguration);
     iface->register_property("Collection", children);
-    iface->register_property("Status", std::string("Full"));
+    iface->register_property("Status", state);
     iface->register_property("AllowedFailures", static_cast<uint8_t>(count));
     iface->initialize();
 }
@@ -244,7 +244,7 @@ void RedundancySensor::update(const std::string& name, bool failed)
     statuses[name] = failed;
     size_t failedCount = 0;
 
-    std::string newState = redundancy::full;
+    FanRedundancyIntf::State newState = FanRedundancyIntf::State::Full;
     for (const auto& [name, status] : statuses)
     {
         if (status)
@@ -253,21 +253,21 @@ void RedundancySensor::update(const std::string& name, bool failed)
         }
         if (failedCount > count)
         {
-            newState = redundancy::failed;
+            newState = FanRedundancyIntf::State::Failed;
             break;
         }
         if (failedCount != 0U)
         {
-            newState = redundancy::degraded;
+            newState = FanRedundancyIntf::State::Degraded;
         }
     }
     if (state != newState)
     {
-        if (state == redundancy::full)
+        if (state == FanRedundancyIntf::State::Full)
         {
             logFanRedundancyLost();
         }
-        else if (newState == redundancy::full)
+        else if (newState == FanRedundancyIntf::State::Full)
         {
             logFanRedundancyRestored();
         }
