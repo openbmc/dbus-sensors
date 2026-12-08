@@ -130,6 +130,30 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "a0865458_317fe52c",
+        "filename": "src/psu/PSUSensor.hpp",
+        "patchSetId": 5
+      },
+      "lineNbr": 28,
+      "author": {
+        "id": 1001906
+      },
+      "writtenOn": "2026-12-08T02:30:53Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "6dbcd24c_86a6bd30",
+      "range": {
+        "startLine": 28,
+        "startChar": 46,
+        "endLine": 28,
+        "endChar": 49
+      },
+      "revId": "d5048fe8efab29ad2d07ba598ba547d5d6aa397e",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "af343ef0_ec07fe19",
