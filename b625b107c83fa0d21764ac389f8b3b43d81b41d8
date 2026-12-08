@@ -16,6 +16,23 @@
       "message": "Hello,\nCan you please review this PR?",
       "revId": "b625b107c83fa0d21764ac389f8b3b43d81b41d8",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "193289e9_4953ab2c",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 4
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002775
+      },
+      "writtenOn": "2026-12-08T16:41:53Z",
+      "side": 1,
+      "message": "Support for MP9946 in kernel is in review: https://lore.kernel.org/all/sashiko-outbox-256829@kernel.org/",
+      "revId": "b625b107c83fa0d21764ac389f8b3b43d81b41d8",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
