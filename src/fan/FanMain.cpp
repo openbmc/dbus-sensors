@@ -532,12 +532,6 @@ void createSensors(
                     }
                 }
             }
-            std::optional<RedundancySensor>* redundancy = nullptr;
-            if (fanType == FanTypes::aspeed)
-            {
-                redundancy = &systemRedundancy;
-            }
-
             PowerState powerState = getPowerState(baseConfiguration->second);
 
             constexpr double defaultMaxReading = 25000;
@@ -631,7 +625,7 @@ void createSensors(
             tachSensor = nullptr;
             tachSensor = std::make_shared<TachSensor>(
                 path.string(), baseType, objectServer, dbusConnection,
-                presenceGpio, redundancy, io, sensorName,
+                presenceGpio, &systemRedundancy, io, sensorName,
                 std::move(sensorThresholds), *interfacePath, limits, powerState,
                 led);
             tachSensor->setupRead();
