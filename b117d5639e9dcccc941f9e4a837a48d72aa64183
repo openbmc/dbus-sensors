@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "ea29ea4e_c8daa137",
+        "filename": "src/nvidia-gpu/NvidiaGpuClockSpeedControl.cpp",
+        "patchSetId": 35
+      },
+      "lineNbr": 486,
+      "author": {
+        "id": 1002395
+      },
+      "writtenOn": "2026-12-08T06:53:54Z",
+      "side": 1,
+      "message": "use flag `setClockLimitReadbackPending` and follow similar pattern to setClockLimitInflight to clear resetInFlight.",
+      "revId": "b117d5639e9dcccc941f9e4a837a48d72aa64183",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
