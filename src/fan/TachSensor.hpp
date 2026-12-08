@@ -12,6 +12,7 @@
 #include <phosphor-logging/lg2.hpp>
 #include <sdbusplus/asio/connection.hpp>
 #include <sdbusplus/asio/object_server.hpp>
+#include <xyz/openbmc_project/Control/FanRedundancy/common.hpp>
 
 #include <array>
 #include <cstddef>
@@ -21,12 +22,8 @@
 #include <utility>
 #include <vector>
 
-namespace redundancy
-{
-constexpr const char* full = "Full";
-constexpr const char* degraded = "Degraded";
-constexpr const char* failed = "Failed";
-} // namespace redundancy
+using FanRedundancyIntf =
+    sdbusplus::common::xyz::openbmc_project::control::FanRedundancy;
 
 class RedundancySensor
 {
@@ -40,7 +37,7 @@ class RedundancySensor
 
   private:
     size_t count;
-    std::string state = redundancy::full;
+    FanRedundancyIntf::State state = FanRedundancyIntf::State::Full;
     std::shared_ptr<sdbusplus::asio::dbus_interface> iface;
     std::shared_ptr<sdbusplus::asio::dbus_interface> association;
     sdbusplus::asio::object_server& objectServer;
