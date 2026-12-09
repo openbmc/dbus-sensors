@@ -55,7 +55,7 @@ class RedundancySensor
     static void logFanRedundancyRestored()
     {
         const auto* msg = "OpenBMC.0.1.FanRedundancyRegained";
-        lg2::error("Fan redundancy regained", "REDFISH_MESSAGE_ID", msg);
+        lg2::info("Fan redundancy regained", "REDFISH_MESSAGE_ID", msg);
     }
 };
 
