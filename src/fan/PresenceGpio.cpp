@@ -47,16 +47,16 @@ PresenceGpio::~PresenceGpio()
     gpioLine.release();
 }
 
-void PresenceGpio::updateAndTracePresence(int newValue)
+void PresenceGpio::updateAndTracePresence(int newValue, bool init)
 {
     status = (newValue != 0);
     if (status)
     {
-        logPresent(deviceName);
+        logPresent(deviceName, init);
     }
     else
     {
-        logRemoved(deviceName);
+        logRemoved(deviceName, init);
     }
 }
 
@@ -70,7 +70,7 @@ EventPresenceGpio::EventPresenceGpio(
         gpioLine.request(
             {deviceType + "Sensor", gpiod::line_request::EVENT_BOTH_EDGES,
              inverted ? gpiod::line_request::FLAG_ACTIVE_LOW : 0});
-        updateAndTracePresence(gpioLine.get_value());
+        updateAndTracePresence(gpioLine.get_value(), true);
     }
     catch (const std::system_error& e)
     {
@@ -136,7 +136,7 @@ PollingPresenceGpio::PollingPresenceGpio(
         gpioLine.request(
             {deviceType + "Sensor", gpiod::line_request::DIRECTION_INPUT,
              inverted ? gpiod::line_request::FLAG_ACTIVE_LOW : 0});
-        updateAndTracePresence(gpioLine.get_value());
+        updateAndTracePresence(gpioLine.get_value(), true);
     }
     catch (const std::system_error& e)
     {

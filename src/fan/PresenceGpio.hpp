@@ -31,23 +31,39 @@ class PresenceGpio
     std::string deviceName;
     std::string gpioName;
 
-    void logPresent(const std::string& device)
+    void logPresent(const std::string& device, bool init)
     {
-        std::string summary = deviceType + " " + deviceName + " Inserted";
-        std::string msg = "OpenBMC.0.1." + deviceType + "Inserted";
-        lg2::info(summary.c_str(), "REDFISH_MESSAGE_ID", msg.c_str(),
-                  "REDFISH_MESSAGE_ARGS", device);
+        if (init)
+        {
+            std::string summary = deviceType + " " + deviceName + " is present";
+            lg2::info(summary.c_str());
+        }
+        else
+        {
+            std::string summary = deviceType + " " + deviceName + " Inserted";
+            std::string msg = "OpenBMC.0.1." + deviceType + "Inserted";
+            lg2::info(summary.c_str(), "REDFISH_MESSAGE_ID", msg.c_str(),
+                      "REDFISH_MESSAGE_ARGS", device);
+        }
     }
 
-    void logRemoved(const std::string& device)
+    void logRemoved(const std::string& device, bool init)
     {
-        std::string summary = deviceType + " " + deviceName + " Removed";
-        std::string msg = "OpenBMC.0.1." + deviceType + "Removed";
-        lg2::error(summary.c_str(), "REDFISH_MESSAGE_ID", msg.c_str(),
-                   "REDFISH_MESSAGE_ARGS", device);
+        if (init)
+        {
+            std::string summary = deviceType + " " + deviceName + " is absent";
+            lg2::error(summary.c_str());
+        }
+        else
+        {
+            std::string summary = deviceType + " " + deviceName + " Removed";
+            std::string msg = "OpenBMC.0.1." + deviceType + "Removed";
+            lg2::error(summary.c_str(), "REDFISH_MESSAGE_ID", msg.c_str(),
+                       "REDFISH_MESSAGE_ARGS", device);
+        }
     }
 
-    void updateAndTracePresence(int newValue);
+    void updateAndTracePresence(int newValue, bool init = false);
 };
 
 class EventPresenceGpio :
