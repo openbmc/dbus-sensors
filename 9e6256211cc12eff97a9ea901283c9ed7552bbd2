@@ -71,6 +71,42 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "c8c931fb_607d266d",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1003080
+      },
+      "writtenOn": "2026-12-09T10:11:00Z",
+      "side": 1,
+      "message": "Thanks, rebased on 98248.",
+      "parentUuid": "cc690a4b_7203647a",
+      "revId": "9e6256211cc12eff97a9ea901283c9ed7552bbd2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "58366082_49626160",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1003080
+      },
+      "writtenOn": "2026-12-09T10:11:00Z",
+      "side": 1,
+      "message": "Fixed by rebasing on 98248. No events are logged at startup now.",
+      "parentUuid": "d53620a8_07b31747",
+      "revId": "9e6256211cc12eff97a9ea901283c9ed7552bbd2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "0ca0de89_0a4673a8",
@@ -84,6 +120,24 @@
       "writtenOn": "2026-11-20T14:10:27Z",
       "side": 1,
       "message": "device is passed as the configured fan name, not necessarily the inventory object’s D-Bus path. Since FanInserted expects an object path, constructing /xyz/openbmc_project/inventory/\u003cName\u003e can identify the wrong or nonexistent object. Could the actual inventory path be passed through and used here?",
+      "revId": "9e6256211cc12eff97a9ea901283c9ed7552bbd2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "6248802d_0cd2381b",
+        "filename": "src/fan/PresenceGpio.hpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 45,
+      "author": {
+        "id": 1003080
+      },
+      "writtenOn": "2026-12-09T10:11:00Z",
+      "side": 1,
+      "message": "Done. FAN_NAME now uses the fan\u0027s inventory path.",
+      "parentUuid": "0ca0de89_0a4673a8",
       "revId": "9e6256211cc12eff97a9ea901283c9ed7552bbd2",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
