@@ -37,6 +37,24 @@
     {
       "unresolved": true,
       "key": {
+        "uuid": "0cae130a_91e11797",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 2
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-09T03:07:30Z",
+      "side": 1,
+      "message": "👍",
+      "parentUuid": "0df165df_0cdfa91f",
+      "revId": "9e6256211cc12eff97a9ea901283c9ed7552bbd2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
         "uuid": "0ca0de89_0a4673a8",
         "filename": "src/fan/PresenceGpio.hpp",
         "patchSetId": 2
