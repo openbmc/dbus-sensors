@@ -1,0 +1,7 @@
+Code-Review+2: Patrick Williams <patrick@stwcx.xyz>
+Verified+1: OpenBMC CI <openbmcbump-ci@yahoo.com>
+Code-Review+1: Jae Hyun Yoo <jae.yoo@oss.qualcomm.com>
+Reviewed-on: https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/97447
+Comments-Total: 1
+Project: openbmc/dbus-sensors
+Branch: refs/heads/master
