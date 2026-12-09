@@ -4,7 +4,9 @@
 #include <boost/asio/posix/stream_descriptor.hpp>
 #include <boost/asio/steady_timer.hpp>
 #include <gpiod.hpp>
+#include <phosphor-logging/commit.hpp>
 #include <phosphor-logging/lg2.hpp>
+#include <xyz/openbmc_project/State/Fan/event.hpp>
 
 #include <memory>
 #include <string>
@@ -13,7 +15,7 @@ class PresenceGpio
 {
   public:
     PresenceGpio(const std::string& deviceType, const std::string& deviceName,
-                 const std::string& gpioName);
+                 const std::string& gpioName, const std::string& inventoryPath);
     PresenceGpio(const PresenceGpio&) = delete;
     PresenceGpio& operator=(const PresenceGpio&) = delete;
     virtual ~PresenceGpio() = 0;
@@ -30,6 +32,7 @@ class PresenceGpio
     std::string deviceType;
     std::string deviceName;
     std::string gpioName;
+    sdbusplus::object_path inventoryPath;
 
     void logPresent(const std::string& device, bool init)
     {
@@ -44,6 +47,9 @@ class PresenceGpio
             std::string msg = "OpenBMC.0.1." + deviceType + "Inserted";
             lg2::info(summary.c_str(), "REDFISH_MESSAGE_ID", msg.c_str(),
                       "REDFISH_MESSAGE_ARGS", device);
+            lg2::commit(
+                sdbusplus::event::xyz::openbmc_project::state::Fan::FanInserted(
+                    "FAN_NAME", inventoryPath));
         }
     }
 
@@ -60,6 +66,9 @@ class PresenceGpio
             std::string msg = "OpenBMC.0.1." + deviceType + "Removed";
             lg2::error(summary.c_str(), "REDFISH_MESSAGE_ID", msg.c_str(),
                        "REDFISH_MESSAGE_ARGS", device);
+            lg2::commit(
+                sdbusplus::event::xyz::openbmc_project::state::Fan::FanRemoved(
+                    "FAN_NAME", inventoryPath));
         }
     }
 
@@ -73,7 +82,8 @@ class EventPresenceGpio :
   public:
     EventPresenceGpio(const std::string& deviceType,
                       const std::string& deviceName,
-                      const std::string& gpioName, bool inverted,
+                      const std::string& gpioName,
+                      const std::string& inventoryPath, bool inverted,
                       boost::asio::io_context& io);
 
     void monitorPresence() override;
@@ -91,7 +101,8 @@ class PollingPresenceGpio :
   public:
     PollingPresenceGpio(const std::string& deviceType,
                         const std::string& deviceName,
-                        const std::string& gpioName, bool inverted,
+                        const std::string& gpioName,
+                        const std::string& inventoryPath, bool inverted,
                         boost::asio::io_context& io);
     ~PollingPresenceGpio() override
     {

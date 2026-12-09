@@ -31,8 +31,10 @@ static constexpr unsigned int pollIntervalSec = 1;
 
 PresenceGpio::PresenceGpio(const std::string& deviceType,
                            const std::string& deviceName,
-                           const std::string& gpioName) :
-    deviceType(deviceType), deviceName(deviceName), gpioName(gpioName)
+                           const std::string& gpioName,
+                           const std::string& inventoryPath) :
+    deviceType(deviceType), deviceName(deviceName), gpioName(gpioName),
+    inventoryPath(inventoryPath)
 {
     gpioLine = gpiod::find_line(gpioName);
     if (!gpioLine)
@@ -62,8 +64,9 @@ void PresenceGpio::updateAndTracePresence(int newValue, bool init)
 
 EventPresenceGpio::EventPresenceGpio(
     const std::string& deviceType, const std::string& deviceName,
-    const std::string& gpioName, bool inverted, boost::asio::io_context& io) :
-    PresenceGpio(deviceType, deviceName, gpioName), gpioFd(io)
+    const std::string& gpioName, const std::string& inventoryPath,
+    bool inverted, boost::asio::io_context& io) :
+    PresenceGpio(deviceType, deviceName, gpioName, inventoryPath), gpioFd(io)
 {
     try
     {
@@ -128,8 +131,9 @@ void EventPresenceGpio::read()
 
 PollingPresenceGpio::PollingPresenceGpio(
     const std::string& deviceType, const std::string& deviceName,
-    const std::string& gpioName, bool inverted, boost::asio::io_context& io) :
-    PresenceGpio(deviceType, deviceName, gpioName), pollTimer(io)
+    const std::string& gpioName, const std::string& inventoryPath,
+    bool inverted, boost::asio::io_context& io) :
+    PresenceGpio(deviceType, deviceName, gpioName, inventoryPath), pollTimer(io)
 {
     try
     {

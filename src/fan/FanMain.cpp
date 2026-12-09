@@ -496,6 +496,9 @@ void createSensors(
                                         "TYPE", mType, "NAME", sensorName);
                                 }
                             }
+                            const std::string fanInventoryPath =
+                                std::string(inventoryPath) + "/" +
+                                escapeName(sensorName);
                             try
                             {
                                 if (polling)
@@ -503,14 +506,14 @@ void createSensors(
                                     presenceGpio =
                                         std::make_shared<PollingPresenceGpio>(
                                             "Fan", sensorName, *pinName,
-                                            inverted, io);
+                                            fanInventoryPath, inverted, io);
                                 }
                                 else
                                 {
                                     presenceGpio =
                                         std::make_shared<EventPresenceGpio>(
                                             "Fan", sensorName, *pinName,
-                                            inverted, io);
+                                            fanInventoryPath, inverted, io);
                                 }
                                 presenceGpios[*pinName] = presenceGpio;
                             }
