@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "b04f2e11_a3d5ee65",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 1
+      },
+      "lineNbr": 25,
+      "author": {
+        "id": 1002338
+      },
+      "writtenOn": "2026-12-09T08:24:06Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "fa3afea2_81fa1985",
+      "revId": "95c0fa1725ad62bff91d56db4f46d6b2073bcd2a",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "56b63a94_936f2672",
@@ -31,6 +49,24 @@
       "writtenOn": "2026-12-09T08:18:22Z",
       "side": 1,
       "message": "Change [92469] turns these logs into FanInserted and FanRemoved events. If it merges before this change, every BMC boot will commit those events for fans that did not change.\n\nPlease reply in your thread on [92469] and ask Rex to rebase it on top of this change.\n\n[92469]: https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/92469",
+      "revId": "95c0fa1725ad62bff91d56db4f46d6b2073bcd2a",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "2bdacdc3_3d29271d",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 1
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002338
+      },
+      "writtenOn": "2026-12-09T08:24:06Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "56b63a94_936f2672",
       "revId": "95c0fa1725ad62bff91d56db4f46d6b2073bcd2a",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
