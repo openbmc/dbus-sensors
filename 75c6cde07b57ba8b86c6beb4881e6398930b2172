@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "38440059_fc2d5cfc",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 7
+      },
+      "lineNbr": 11,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-10T13:35:33Z",
+      "side": 1,
+      "message": "Please update this to indicate it\u0027s merged in Gunter\u0027s tree. We don\u0027t accept changes that are just \"in review\".",
+      "revId": "75c6cde07b57ba8b86c6beb4881e6398930b2172",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
