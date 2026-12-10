@@ -35,6 +35,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "44d1e7e3_ea195652",
+        "filename": "src/psu/PSUSensor.cpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 222,
+      "author": {
+        "id": 1002701
+      },
+      "writtenOn": "2026-12-10T06:22:01Z",
+      "side": 1,
+      "message": "Done in patch set 4. The rejections are counted in a small PSURejectStreak per sensor: only consecutive ones count, an EIO or an unparsable reading ends the streak (otherOutcome()), and the threshold-th rejection in a row marks the sensor not available once. Later rejections of a saturated streak do nothing, so the shared errCount is no longer cleared on every rejected poll, and alternating EIO and EPROTOTYPE now reach the Functional\u003dfalse threshold of the ordinary error path. Covered by test_psu_reject_streak (OtherOutcomeEndsTheStreak, AlternatingFailuresNeverMarkUnavailable, SteadyRejectionMarksUnavailableOnce).",
+      "parentUuid": "2e899f83_6320f77a",
+      "revId": "f44bfc0346998fe2aaaaa8979ed49ae04ad556c1",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "457b9b01_3f2f37da",
@@ -48,6 +66,24 @@
       "writtenOn": "2026-12-10T05:48:28Z",
       "side": 1,
       "message": "Reset rejection state when reopening the sensor. Power-off deactivates the sensor, and power-on can reactivate the same object. If the previous session reached the threshold, the first rejection after reopening immediately marks the sensor unavailable and rejectLogged suppresses the warning for the new session. Reset both fields on activation and cover reopening after a saturated rejection streak.",
+      "revId": "f44bfc0346998fe2aaaaa8979ed49ae04ad556c1",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "b7cb4c05_2e4194c4",
+        "filename": "src/psu/PSUSensor.cpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 267,
+      "author": {
+        "id": 1002701
+      },
+      "writtenOn": "2026-12-10T06:22:01Z",
+      "side": 1,
+      "message": "Done in patch set 4: activate() resets the streak and the warning (rejects.reset()), so a sensor reopened after power-on counts its rejections again and warns again. Covered by ReopenAfterSaturatedStreakStartsOver.",
+      "parentUuid": "457b9b01_3f2f37da",
       "revId": "f44bfc0346998fe2aaaaa8979ed49ae04ad556c1",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
