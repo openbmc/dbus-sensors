@@ -123,7 +123,11 @@ void EventPresenceGpio::read()
 {
     // Read is invoked when an edge event is detected by monitorPresence
     gpioLine.event_read();
-    updateAndTracePresence(gpioLine.get_value());
+    int newStatus = gpioLine.get_value();
+    if (static_cast<int>(status) != newStatus)
+    {
+        updateAndTracePresence(newStatus);
+    }
 }
 
 PollingPresenceGpio::PollingPresenceGpio(
