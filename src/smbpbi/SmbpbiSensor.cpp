@@ -369,7 +369,7 @@ void SmbpbiSensor::waitReadCallback(const boost::system::error_code& ec)
     }
     else if (outOfRange(temp))
     {
-        lg2::error(
+        lg2::debug(
             "Reading out of range at offset: {OFFSET} with value: {VALUE}",
             "OFFSET", offset, "VALUE", temp);
         incrementError();
