@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "b9b09eab_aaaf1aa4",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 3
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T06:59:19Z",
+      "side": 1,
+      "message": "Could you add a Tested section? e.g. that smbpbisensor still builds and creates the sensors from the EM config after the split. Thanks.",
+      "revId": "fd04544d9088cf9486c3d32f78fbc0dafe7960cc",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
