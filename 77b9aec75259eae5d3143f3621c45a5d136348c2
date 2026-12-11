@@ -1,0 +1,55 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "1cb47b4a_9c3eb46f",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 2
+      },
+      "lineNbr": 17,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T08:28:23Z",
+      "side": 1,
+      "message": "PresenceGpio is shared by TachSensors that use the same pin (the presenceGpios map in FanMain.cpp), which is why this keeps a list of interfaces. Was that case tested too, with two TachSensors on one pin, and one being recreated on an EM reconfigure while the other stays?",
+      "revId": "77b9aec75259eae5d3143f3621c45a5d136348c2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "ac2cf3ad_21f736d5",
+        "filename": "src/fan/PresenceGpio.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 57,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T08:28:23Z",
+      "side": 1,
+      "message": "Present now flips as soon as the GPIO changes, but Available and Value only change in the next handleResponse(). For an absent fan that poll runs every sensorFailedPollTimeMs (5 s), so after an insert Present can be true while Available is false and Value is NaN for up to 5 s. Before this change they changed together. Is that acceptable for consumers of Present? If so, could you note it in the commit message?",
+      "revId": "77b9aec75259eae5d3143f3621c45a5d136348c2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "7ad13bdb_a4b5ada2",
+        "filename": "src/fan/TachSensor.cpp",
+        "patchSetId": 2
+      },
+      "lineNbr": 90,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T08:28:23Z",
+      "side": 1,
+      "message": "Present now has two writers: the update from PresenceGpio, and itemIface-\u003eset_property(\"Present\", !missing) in handleResponse(), which still runs on every poll. Is the one in handleResponse() still needed? If not, I\u0027d drop it so there is a single source of truth. If it\u0027s a deliberate fallback, a short comment would help.",
+      "revId": "77b9aec75259eae5d3143f3621c45a5d136348c2",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
