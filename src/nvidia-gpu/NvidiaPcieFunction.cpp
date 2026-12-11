@@ -60,6 +60,21 @@ NvidiaPcieFunction::NvidiaPcieFunction(
                    "RC", rc, "EID", eid);
     }
 
+    if (deviceType == gpu::DeviceIdentification::DEVICE_PCIE)
+    {
+        busNumberRequest.resize(gpu::queryScalarGroupTelemetryV2RequestSize);
+        rc = gpu::encodeQueryScalarGroupTelemetryV2Request(
+            0, {}, 0, 0, gpu::PcieScalarGroupId::BarInformation,
+            busNumberRequest);
+        if (rc != 0)
+        {
+            busNumberRequest.clear();
+            lg2::error(
+                "Failed to encode PCIe Function bus number request: rc={RC}, EID={EID}",
+                "RC", rc, "EID", eid);
+        }
+    }
+
     const sdbusplus::object_path dbusPath =
         inventoryPrefix / pcieDeviceName /
         std::format("Function{}", functionNumber);
@@ -76,16 +91,24 @@ NvidiaPcieFunction::NvidiaPcieFunction(
                                              static_cast<uint16_t>(0));
     pcieFunctionInterface->register_property("SubsystemId",
                                              static_cast<uint16_t>(0));
-    if (deviceType == gpu::DeviceIdentification::DEVICE_GPU)
+    switch (deviceType)
     {
-        pcieFunctionInterface->register_property(
-            "DeviceClass",
-            std::string("xyz.openbmc_project.Inventory.Item.PCIeFunction"
-                        ".DeviceClasses.ProcessingAccelerators"));
-        pcieFunctionInterface->register_property(
-            "FunctionType",
-            std::string("xyz.openbmc_project.Inventory.Item.PCIeFunction"
-                        ".FunctionTypes.Physical"));
+        case gpu::DeviceIdentification::DEVICE_GPU:
+            pcieFunctionInterface->register_property(
+                "DeviceClass",
+                std::string("xyz.openbmc_project.Inventory.Item.PCIeFunction"
+                            ".DeviceClasses.ProcessingAccelerators"));
+            pcieFunctionInterface->register_property(
+                "FunctionType",
+                std::string("xyz.openbmc_project.Inventory.Item.PCIeFunction"
+                            ".FunctionTypes.Physical"));
+            break;
+        case gpu::DeviceIdentification::DEVICE_PCIE:
+            pcieFunctionInterface->register_property("BusNumber",
+                                                     static_cast<uint8_t>(0));
+            break;
+        default:
+            break;
     }
 
     if (!pcieFunctionInterface->initialize())
@@ -177,6 +200,41 @@ void NvidiaPcieFunction::processResponse(const std::error_code& ec,
         "SubsystemId", static_cast<uint16_t>(telemetryValues[3]));
 }
 
+void NvidiaPcieFunction::processBusNumberResponse(
+    const std::error_code& ec, std::span<const uint8_t> response)
+{
+    if (ec)
+    {
+        lg2::error(
+            "Error updating PCIe Function bus number: sending message over "
+            "MCTP failed, rc={RC}, EID={EID}",
+            "RC", ec.value(), "EID", eid);
+        return;
+    }
+
+    ocp::accelerator_management::CompletionCode cc{};
+    uint16_t reasonCode = 0;
+    size_t numTelemetryValue = 0;
+
+    const int rc = gpu::decodeQueryScalarGroupTelemetryV2Response(
+        response, cc, reasonCode, numTelemetryValue, telemetryValues);
+
+    if (rc != 0 || cc != ocp::accelerator_management::CompletionCode::SUCCESS)
+    {
+        lg2::error("Error updating PCIe Function bus number: decode failed, "
+                   "rc={RC}, cc={CC}, reasonCode={RESC}, EID={EID}",
+                   "RC", rc, "CC", static_cast<uint8_t>(cc), "RESC", reasonCode,
+                   "EID", eid);
+        return;
+    }
+
+    if (numTelemetryValue > busNumberIndex)
+    {
+        pcieFunctionInterface->set_property(
+            "BusNumber", static_cast<uint8_t>(telemetryValues[busNumberIndex]));
+    }
+}
+
 void NvidiaPcieFunction::update()
 {
     if (request.empty())
@@ -195,5 +253,23 @@ void NvidiaPcieFunction::update()
                 return;
             }
             self->processResponse(ec, buffer);
+        });
+
+    if (busNumberRequest.empty())
+    {
+        return;
+    }
+
+    mctpRequester.sendRecvMsg(
+        eid, busNumberRequest,
+        [weak{weak_from_this()}](const std::error_code& ec,
+                                 std::span<const uint8_t> buffer) {
+            std::shared_ptr<NvidiaPcieFunction> self = weak.lock();
+            if (!self)
+            {
+                lg2::error("Invalid reference to NvidiaPcieFunction");
+                return;
+            }
+            self->processBusNumberResponse(ec, buffer);
         });
 }

@@ -45,9 +45,13 @@ struct NvidiaPcieFunction :
 
   private:
     static constexpr size_t maxTelemetryValues = 16;
+    static constexpr size_t busNumberIndex = 4;
 
     void processResponse(const std::error_code& ec,
                          std::span<const uint8_t> response);
+
+    void processBusNumberResponse(const std::error_code& ec,
+                                  std::span<const uint8_t> response);
 
     uint8_t eid{};
 
@@ -62,6 +66,8 @@ struct NvidiaPcieFunction :
     gpu::DeviceIdentification deviceType{};
 
     std::vector<uint8_t> request;
+
+    std::vector<uint8_t> busNumberRequest;
 
     std::shared_ptr<sdbusplus::asio::dbus_interface> pcieFunctionInterface;
     std::shared_ptr<sdbusplus::asio::dbus_interface> associationInterface;

@@ -99,7 +99,8 @@ TEST_F(NvidiaPcieFunctionTest, UpdatePcieSuccessSetsIds)
     EXPECT_CALL(mctpMock, sendRecvMsg)
         .WillOnce(mock_mctp::respondWith(
             {}, test_utils::buildPcieScalarTelemetryResponse(
-                    {0x10DE, 0x2330, 0x10DE, 0x1234})));
+                    {0x10DE, 0x2330, 0x10DE, 0x1234})))
+        .WillOnce(mock_mctp::respondWith({}, {}));
 
     auto func =
         createFunction("pciefn_pcie", gpu::DeviceIdentification::DEVICE_PCIE);
@@ -138,7 +139,8 @@ TEST_F(NvidiaPcieFunctionTest, UpdateInsufficientValuesNoSet)
 {
     EXPECT_CALL(mctpMock, sendRecvMsg)
         .WillOnce(mock_mctp::respondWith(
-            {}, test_utils::buildPcieScalarTelemetryResponse({1, 2, 3})));
+            {}, test_utils::buildPcieScalarTelemetryResponse({1, 2, 3})))
+        .WillOnce(mock_mctp::respondWith({}, {}));
 
     auto func =
         createFunction("pciefn_insuff", gpu::DeviceIdentification::DEVICE_PCIE);
@@ -154,7 +156,8 @@ TEST_F(NvidiaPcieFunctionTest, UpdateTruncatesTo16Bits)
     EXPECT_CALL(mctpMock, sendRecvMsg)
         .WillOnce(mock_mctp::respondWith(
             {}, test_utils::buildPcieScalarTelemetryResponse(
-                    {0x10001, 0x20002, 0x30003, 0x40004})));
+                    {0x10001, 0x20002, 0x30003, 0x40004})))
+        .WillOnce(mock_mctp::respondWith({}, {}));
 
     auto func =
         createFunction("pciefn_trunc", gpu::DeviceIdentification::DEVICE_PCIE);
@@ -208,7 +211,8 @@ TEST_F(NvidiaPcieFunctionTest, UpdatePcieVerifiesRequestEncoding)
                       auto callback) {
             lastRequest.assign(reqMsg.begin(), reqMsg.end());
             callback(std::error_code{}, {});
-        });
+        })
+        .WillOnce(mock_mctp::respondWith({}, {}));
 
     auto func = createFunction("pciefn_pcie_enc",
                                gpu::DeviceIdentification::DEVICE_PCIE);
@@ -237,7 +241,8 @@ TEST_F(NvidiaPcieFunctionTest, UpdateRequestContainsCorrectEid)
 {
     constexpr uint8_t testEid = 42;
     EXPECT_CALL(mctpMock, sendRecvMsg(testEid, testing::_, testing::_))
-        .WillOnce(mock_mctp::respondWith({}, {}));
+        .Times(2)
+        .WillRepeatedly(mock_mctp::respondWith({}, {}));
 
     auto func = createFunction(
         "pciefn_eid", gpu::DeviceIdentification::DEVICE_PCIE, 0, testEid);
@@ -264,7 +269,8 @@ TEST_F(NvidiaPcieFunctionTest, UpdateWrongCommandByteDecodeError)
 TEST_F(NvidiaPcieFunctionTest, UpdateMctpTransportErrorNoCrash)
 {
     EXPECT_CALL(mctpMock, sendRecvMsg)
-        .WillOnce(mock_mctp::respondWith(
+        .Times(2)
+        .WillRepeatedly(mock_mctp::respondWith(
             std::make_error_code(std::errc::timed_out), {}));
 
     auto func = createFunction("pciefn_mctp_err",
@@ -274,7 +280,9 @@ TEST_F(NvidiaPcieFunctionTest, UpdateMctpTransportErrorNoCrash)
 
 TEST_F(NvidiaPcieFunctionTest, UpdateEmptyBufferNoCrash)
 {
-    EXPECT_CALL(mctpMock, sendRecvMsg).WillOnce(mock_mctp::respondWith({}, {}));
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .Times(2)
+        .WillRepeatedly(mock_mctp::respondWith({}, {}));
 
     auto func =
         createFunction("pciefn_empty", gpu::DeviceIdentification::DEVICE_PCIE);
@@ -284,11 +292,116 @@ TEST_F(NvidiaPcieFunctionTest, UpdateEmptyBufferNoCrash)
 TEST_F(NvidiaPcieFunctionTest, UpdateTinyBufferNoCrash)
 {
     EXPECT_CALL(mctpMock, sendRecvMsg)
-        .WillOnce(mock_mctp::respondWith({}, {0x00, 0x01}));
+        .Times(2)
+        .WillRepeatedly(mock_mctp::respondWith({}, {0x00, 0x01}));
 
     auto func =
         createFunction("pciefn_tiny", gpu::DeviceIdentification::DEVICE_PCIE);
     EXPECT_NO_THROW(func->update());
+}
+
+TEST_F(NvidiaPcieFunctionTest, UpdatePcieSuccessSetsBusNumber)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith(
+            {}, test_utils::buildPcieScalarTelemetryResponse(
+                    {0x15B3, 0x1025, 0x15B3, 0x0001})))
+        .WillOnce(mock_mctp::respondWith(
+            {},
+            test_utils::buildPcieScalarTelemetryResponse({0, 0, 0, 0, 0x03})));
+
+    auto func =
+        createFunction("pciefn_bus", gpu::DeviceIdentification::DEVICE_PCIE);
+    func->update();
+
+    const std::string path = functionPath("pciefn_bus");
+    EXPECT_EQ(getProperty<uint16_t>(path, functionIface, "DeviceId"), 0x1025);
+    EXPECT_EQ(getProperty<uint8_t>(path, functionIface, "BusNumber"), 0x03);
+}
+
+TEST_F(NvidiaPcieFunctionTest, UpdatePcieBusNumberInsufficientValuesNoSet)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith(
+            {}, test_utils::buildPcieScalarTelemetryResponse(
+                    {0x15B3, 0x1025, 0x15B3, 0x0001, 0x7F})))
+        .WillOnce(mock_mctp::respondWith(
+            {}, test_utils::buildPcieScalarTelemetryResponse({0, 0, 0, 0})));
+
+    auto func = createFunction("pciefn_bus_insuff",
+                               gpu::DeviceIdentification::DEVICE_PCIE);
+    func->update();
+
+    EXPECT_EQ(getProperty<uint8_t>(functionPath("pciefn_bus_insuff"),
+                                   functionIface, "BusNumber"),
+              0);
+}
+
+TEST_F(NvidiaPcieFunctionTest, UpdatePcieBusNumberMctpErrorNoSet)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith({}, {}))
+        .WillOnce(mock_mctp::respondWith(
+            std::make_error_code(std::errc::timed_out),
+            test_utils::buildPcieScalarTelemetryResponse({0, 0, 0, 0, 0x03})));
+
+    auto func = createFunction("pciefn_bus_err",
+                               gpu::DeviceIdentification::DEVICE_PCIE);
+    func->update();
+
+    EXPECT_EQ(getProperty<uint8_t>(functionPath("pciefn_bus_err"),
+                                   functionIface, "BusNumber"),
+              0);
+}
+
+TEST_F(NvidiaPcieFunctionTest, UpdatePcieVerifiesBusNumberRequestEncoding)
+{
+    std::vector<uint8_t> lastRequest;
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith({}, {}))
+        .WillOnce([&](uint8_t /*eid*/, std::span<const uint8_t> reqMsg,
+                      auto callback) {
+            lastRequest.assign(reqMsg.begin(), reqMsg.end());
+            callback(std::error_code{}, {});
+        });
+
+    auto func = createFunction("pciefn_bus_enc",
+                               gpu::DeviceIdentification::DEVICE_PCIE);
+    func->update();
+
+    ASSERT_EQ(lastRequest.size(), gpu::queryScalarGroupTelemetryV2RequestSize);
+
+    UnpackBuffer unpack(lastRequest);
+    ocp::accelerator_management::MessageType ocpMsgType{};
+    uint8_t instanceId = 0;
+    uint8_t msgType = 0;
+    EXPECT_EQ(ocp::accelerator_management::unpackHeader(
+                  unpack, gpu::nvidiaPciVendorId, ocpMsgType, instanceId,
+                  msgType),
+              0);
+    EXPECT_EQ(msgType, static_cast<uint8_t>(gpu::MessageType::PCIE_LINK));
+
+    uint8_t command = 0;
+    unpack.unpack(command);
+    EXPECT_EQ(command, static_cast<uint8_t>(
+                           gpu::PcieLinkCommands::QueryScalarGroupTelemetryV2));
+    EXPECT_EQ(unpack.getError(), 0);
+    EXPECT_EQ(lastRequest.back(),
+              static_cast<uint8_t>(gpu::PcieScalarGroupId::BarInformation));
+}
+
+TEST_F(NvidiaPcieFunctionTest, GpuHasNoBusNumber)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg).WillOnce(mock_mctp::respondWith({}, {}));
+
+    auto func = createFunction("pciefn_gpu_nobus",
+                               gpu::DeviceIdentification::DEVICE_GPU);
+    func->update();
+
+    const std::string path = functionPath("pciefn_gpu_nobus");
+    EXPECT_NO_THROW(getProperty<uint16_t>(path, functionIface, "VendorId"));
+    EXPECT_THROW(getProperty<uint8_t>(path, functionIface, "BusNumber"),
+                 sdbusplus::exception_t);
 }
 
 // Destructor
