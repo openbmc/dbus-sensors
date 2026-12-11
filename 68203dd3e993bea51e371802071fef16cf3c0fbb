@@ -70,6 +70,30 @@
       },
       "revId": "68203dd3e993bea51e371802071fef16cf3c0fbb",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "767f1c95_31c80a6a",
+        "filename": "src/nvidia-gpu/DeviceManager.cpp",
+        "patchSetId": 14
+      },
+      "lineNbr": 64,
+      "author": {
+        "id": 1002790
+      },
+      "writtenOn": "2026-12-11T09:15:49Z",
+      "side": 1,
+      "message": "The name rule came back because the board is now looked up on demand by its path, as @haghera@nvidia.com asked. It is marked to be replaced by the association from https://gerrit.openbmc.org/c/openbmc/entity-manager/+/96347 once that merges.",
+      "parentUuid": "600d950e_7a1aa139",
+      "range": {
+        "startLine": 50,
+        "startChar": 1,
+        "endLine": 64,
+        "endChar": 12
+      },
+      "revId": "68203dd3e993bea51e371802071fef16cf3c0fbb",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
