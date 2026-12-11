@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "e35acc4d_66f2e11f",
+        "filename": "src/fan/TachSensor.hpp",
+        "patchSetId": 3
+      },
+      "lineNbr": 58,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T09:32:50Z",
+      "side": 1,
+      "message": "nit: This line was also changed in the parent (98251). Is there a reason to keep the severity change as a separate patch? Squashing would avoid touching it twice, but separate is fine with me.",
+      "revId": "6f41d20268b438ee261b59164c85bdfa18dfcd45",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
