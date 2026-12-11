@@ -1,0 +1,55 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "7eed53fb_7cde1308",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 1
+      },
+      "lineNbr": 16,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T09:17:51Z",
+      "side": 1,
+      "message": "\"hot-plugging fans logs one message per presence change\" doesn\u0027t show the bounce case this patch is about. A single clean hot-plug logs one message with or without this change. Could you say which platform/fan this was run on, and whether you saw duplicate Inserted/Removed messages before the patch (or how you induced a bounce)?",
+      "revId": "24f30faf0455cbe3d750671a551823e44de31650",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "2dc089c2_8b4bc6eb",
+        "filename": "src/fan/PresenceGpio.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 127,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T09:17:51Z",
+      "side": 1,
+      "message": "This compares the level read at handling time, not the edge that was queued. If a fan is pulled and re-seated before the daemon runs, both queued edges read the same level as status. Neither is logged, so the removal never shows up. Previously it logged a duplicate Inserted. Is dropping a fast remove/insert intended? If so, a short note in the commit message would help.",
+      "revId": "24f30faf0455cbe3d750671a551823e44de31650",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "5b29bc23_fb265643",
+        "filename": "src/fan/PresenceGpio.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 127,
+      "author": {
+        "id": 1002970
+      },
+      "writtenOn": "2026-12-11T09:17:51Z",
+      "side": 1,
+      "message": "The status !\u003d newStatus check is now duplicated in the Event and Polling paths. Would a small shared helper in PresenceGpio be cleaner? The constructors rely on updateAndTracePresence() logging the initial state unconditionally, so the check can\u0027t go inside that function without changing the startup log.",
+      "revId": "24f30faf0455cbe3d750671a551823e44de31650",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
