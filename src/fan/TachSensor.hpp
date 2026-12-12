@@ -49,13 +49,13 @@ class RedundancySensor
     static void logFanRedundancyLost()
     {
         const auto* msg = "OpenBMC.0.1.FanRedundancyLost";
-        lg2::error("Fan Inserted", "REDFISH_MESSAGE_ID", msg);
+        lg2::error("Fan redundancy lost", "REDFISH_MESSAGE_ID", msg);
     }
 
     static void logFanRedundancyRestored()
     {
         const auto* msg = "OpenBMC.0.1.FanRedundancyRegained";
-        lg2::error("Fan Removed", "REDFISH_MESSAGE_ID", msg);
+        lg2::info("Fan redundancy regained", "REDFISH_MESSAGE_ID", msg);
     }
 };
 
