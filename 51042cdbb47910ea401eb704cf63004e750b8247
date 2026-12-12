@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "4f605fe3_16a38336",
+        "filename": "src/leakdetector/LeakDetectionManager.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 35,
+      "author": {
+        "id": 1001758
+      },
+      "writtenOn": "2026-12-12T03:15:30Z",
+      "side": 0,
+      "message": "Could we make the add callback awaitable and co_await each detector’s initialization instead of spawning a job per detector? This avoids startup bursts without blocking the event loop. Initialization is sequential within each loop, not globally. Measure startup time on the largest supported configuration before adding a concurrency cap.",
+      "revId": "51042cdbb47910ea401eb704cf63004e750b8247",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
