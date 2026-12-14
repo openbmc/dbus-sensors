@@ -1,0 +1,38 @@
+{
+  "comments": [
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "f9a1fea3_2a9d465f",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 10
+      },
+      "lineNbr": 85,
+      "author": {
+        "id": 1000009
+      },
+      "writtenOn": "2026-12-14T22:20:53Z",
+      "side": 1,
+      "message": "This is pretty unreadable? I think it\u0027s not necessary",
+      "revId": "a54c3b2cf2223f8d1c4f9d0d972e8cdfe6c40a53",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "08434145_e06d7d48",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 10
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1000009
+      },
+      "writtenOn": "2026-12-14T22:20:53Z",
+      "side": 1,
+      "message": "Thanks for the change, I\u0027m going to stew on this for a bit.",
+      "revId": "a54c3b2cf2223f8d1c4f9d0d972e8cdfe6c40a53",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
