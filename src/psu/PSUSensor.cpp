@@ -176,7 +176,13 @@ void PSUSensor::setupRead()
 
     if (bridgeGpio.has_value())
     {
-        bridgeGpio->set(1);
+        if (!bridgeGpio->set(1))
+        {
+            markAvailable(false);
+            updateValue(std::numeric_limits<double>::quiet_NaN());
+            restartRead();
+            return;
+        }
 
         waitTimer.expires_after(
             std::chrono::milliseconds(bridgeGpio->setupTimeMs));

@@ -59,7 +59,7 @@ class BridgeGpio
         }
     }
 
-    void set(int value)
+    bool set(int value)
     {
         if (line)
         {
@@ -73,6 +73,7 @@ class BridgeGpio
                 }
 
                 line.set_value(value);
+                return true;
             }
             catch (const std::system_error& exc)
             {
@@ -80,6 +81,7 @@ class BridgeGpio
                            "NAME", name, "VALUE", value, "EC", exc.what());
             }
         }
+        return false;
     }
 
     std::string name;
