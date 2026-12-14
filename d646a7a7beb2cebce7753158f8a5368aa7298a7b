@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "a7b57292_cce2d7b2",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 4
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1001712
+      },
+      "writtenOn": "2026-12-14T14:40:21Z",
+      "side": 1,
+      "message": "@jae.yoo.linux@gmail.com could you review this change?",
+      "revId": "d646a7a7beb2cebce7753158f8a5368aa7298a7b",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
