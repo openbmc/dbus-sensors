@@ -16,6 +16,24 @@
       "message": "Please update this to indicate it\u0027s merged in Gunter\u0027s tree. We don\u0027t accept changes that are just \"in review\".",
       "revId": "75c6cde07b57ba8b86c6beb4881e6398930b2172",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "1afb022e_32b4e835",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 7
+      },
+      "lineNbr": 11,
+      "author": {
+        "id": 1001497
+      },
+      "writtenOn": "2026-12-14T13:30:38Z",
+      "side": 1,
+      "message": "Hello Patrick,\nThe upstream kernel support for MP9946 is already applied in the maintainer\u0027s branch - https://lore.kernel.org/all/957febef-5f13-4905-ae09-62974328b950@roeck-us.net/\n\nI have updated the commit message, please review.",
+      "parentUuid": "38440059_fc2d5cfc",
+      "revId": "75c6cde07b57ba8b86c6beb4881e6398930b2172",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
