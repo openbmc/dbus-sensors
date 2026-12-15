@@ -33,8 +33,8 @@ constexpr uint8_t defaultUpstreamPortNumber = 0;
 
 // QueryScalarGroupTelemetryV2 response for PCIe port:
 // CommonResponse(11) + N*uint32_t telemetry values
-// Indices: [0]=GenInUse (maps to speed) [1]=LanesInUse (maps to width)
-// [3]=GenSupported (maps to max speed)
+// Indices: [0]=GenInUse (maps to speed) [1]=LanesInUse (maps to active width)
+// [3]=GenSupported (maps to max speed) [4]=MaxLanes (maps to width)
 std::vector<uint8_t> buildPortTelemetryResponse(
     const std::vector<uint32_t>& values)
 {
@@ -79,7 +79,7 @@ TEST_F(NvidiaPciePortTest, ConstructorCreatesPortInterface)
 
 // Update — successful response updates D-Bus properties
 
-TEST_F(NvidiaPciePortTest, UpdateSuccessUpdatesSpeedAndWidth)
+TEST_F(NvidiaPciePortTest, UpdateSuccessUpdatesSpeedAndActiveWidth)
 {
     // Gen5 speed = 32 Gbps, link width value 5 → decoded 16 lanes
     EXPECT_CALL(mctpMock, sendRecvMsg)
@@ -100,6 +100,35 @@ TEST_F(NvidiaPciePortTest, UpdateSuccessUpdatesSpeedAndWidth)
                   path, "xyz.openbmc_project.Inventory.Connector.Port",
                   "Speed"),
               gen5Speed);
+    EXPECT_EQ(getProperty<size_t>(
+                  path, "xyz.openbmc_project.Inventory.Connector.Port",
+                  "ActiveWidth"),
+              static_cast<size_t>(16));
+    EXPECT_EQ(getProperty<size_t>(
+                  path, "xyz.openbmc_project.Inventory.Connector.Port",
+                  "Width"),
+              std::numeric_limits<size_t>::max());
+}
+
+TEST_F(NvidiaPciePortTest, UpdateSuccessUpdatesWidth)
+{
+    // x4 in use, x16 supported
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith(
+            {}, buildPortTelemetryResponse({5, 3, 5, 6, 5})));
+
+    const std::string pcieDeviceName = "pcie_port_width";
+    const std::string portName = "Port_0";
+    const std::shared_ptr<NvidiaPciePortInfo> port =
+        createPciePort(portName, pcieDeviceName);
+    port->update();
+    const std::string path =
+        "/xyz/openbmc_project/inventory/" + pcieDeviceName + "/" + portName;
+
+    EXPECT_EQ(getProperty<size_t>(
+                  path, "xyz.openbmc_project.Inventory.Connector.Port",
+                  "ActiveWidth"),
+              static_cast<size_t>(4));
     EXPECT_EQ(getProperty<size_t>(
                   path, "xyz.openbmc_project.Inventory.Connector.Port",
                   "Width"),
