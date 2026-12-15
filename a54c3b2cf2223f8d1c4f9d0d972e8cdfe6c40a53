@@ -20,6 +20,24 @@
     {
       "unresolved": false,
       "key": {
+        "uuid": "754be508_d9b9281a",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 10
+      },
+      "lineNbr": 85,
+      "author": {
+        "id": 1002954
+      },
+      "writtenOn": "2026-12-15T10:08:29Z",
+      "side": 1,
+      "message": "i\u0027ve pruned the test output",
+      "parentUuid": "f9a1fea3_2a9d465f",
+      "revId": "a54c3b2cf2223f8d1c4f9d0d972e8cdfe6c40a53",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
         "uuid": "08434145_e06d7d48",
         "filename": "/PATCHSET_LEVEL",
         "patchSetId": 10
