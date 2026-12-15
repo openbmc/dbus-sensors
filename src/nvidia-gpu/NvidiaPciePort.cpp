@@ -100,6 +100,9 @@ NvidiaPciePortInfo::NvidiaPciePortInfo(
     pciePortInterface->register_property("Speed",
                                          std::numeric_limits<uint64_t>::max());
 
+    pciePortInterface->register_property("MaxSpeed",
+                                         std::numeric_limits<uint64_t>::max());
+
     pciePortInterface->register_property("Width",
                                          std::numeric_limits<size_t>::max());
 
@@ -215,6 +218,12 @@ void NvidiaPciePortInfo::processResponse(
 
     pciePortInterface->set_property(
         "Width", NvidiaPcieInterface::decodeLinkWidth(telemetryValues[1]));
+
+    if (numTelemetryValue > 3)
+    {
+        pciePortInterface->set_property(
+            "MaxSpeed", mapPcieGenToLinkSpeedBitsPerSecond(telemetryValues[3]));
+    }
 }
 
 void NvidiaPciePortInfo::update()

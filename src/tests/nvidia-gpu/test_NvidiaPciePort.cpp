@@ -15,6 +15,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <limits>
 #include <memory>
 #include <span>
 #include <string>
@@ -33,6 +34,7 @@ constexpr uint8_t defaultUpstreamPortNumber = 0;
 // QueryScalarGroupTelemetryV2 response for PCIe port:
 // CommonResponse(11) + N*uint32_t telemetry values
 // Indices: [0]=GenInUse (maps to speed) [1]=LanesInUse (maps to width)
+// [3]=GenSupported (maps to max speed)
 std::vector<uint8_t> buildPortTelemetryResponse(
     const std::vector<uint32_t>& values)
 {
@@ -102,6 +104,48 @@ TEST_F(NvidiaPciePortTest, UpdateSuccessUpdatesSpeedAndWidth)
                   path, "xyz.openbmc_project.Inventory.Connector.Port",
                   "Width"),
               static_cast<size_t>(16));
+}
+
+TEST_F(NvidiaPciePortTest, UpdateSuccessUpdatesMaxSpeed)
+{
+    // Gen5 in use, Gen6 supported
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(mock_mctp::respondWith(
+            {}, buildPortTelemetryResponse({5, 3, 5, 6, 3})));
+
+    const std::string pcieDeviceName = "pcie_port_max";
+    const std::string portName = "Port_0";
+    const std::shared_ptr<NvidiaPciePortInfo> port =
+        createPciePort(portName, pcieDeviceName);
+    port->update();
+    const std::string path =
+        "/xyz/openbmc_project/inventory/" + pcieDeviceName + "/" + portName;
+
+    constexpr uint64_t gen6Speed = static_cast<uint64_t>(64.0 * 1000000000);
+    EXPECT_EQ(getProperty<uint64_t>(
+                  path, "xyz.openbmc_project.Inventory.Connector.Port",
+                  "MaxSpeed"),
+              gen6Speed);
+}
+
+TEST_F(NvidiaPciePortTest, UpdateWithoutMaxSpeedLeavesItUnset)
+{
+    EXPECT_CALL(mctpMock, sendRecvMsg)
+        .WillOnce(
+            mock_mctp::respondWith({}, buildPortTelemetryResponse({5, 5})));
+
+    const std::string pcieDeviceName = "pcie_port_nomax";
+    const std::string portName = "Port_0";
+    const std::shared_ptr<NvidiaPciePortInfo> port =
+        createPciePort(portName, pcieDeviceName);
+    port->update();
+    const std::string path =
+        "/xyz/openbmc_project/inventory/" + pcieDeviceName + "/" + portName;
+
+    EXPECT_EQ(getProperty<uint64_t>(
+                  path, "xyz.openbmc_project.Inventory.Connector.Port",
+                  "MaxSpeed"),
+              std::numeric_limits<uint64_t>::max());
 }
 
 // Update — request encoding verification
