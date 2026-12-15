@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "71a1beea_524d5846",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 16
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1003278
+      },
+      "writtenOn": "2026-12-15T07:42:01Z",
+      "side": 1,
+      "message": "Tested on hardware with an ADS7828 behind a bridge GPIO, with\nhttps://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/98442 applied.",
+      "revId": "6c7aa12c666d07658a865797c7ade5df1b5c0af0",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
