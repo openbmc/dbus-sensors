@@ -1,0 +1,21 @@
+{
+  "comments": [
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "fac289e4_c39b12e7",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 9
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1000000
+      },
+      "writtenOn": "2026-12-17T17:14:47Z",
+      "side": 1,
+      "message": "@andrew@codeconstruct.com.au @tan@siewert.io - Do you want to backport this to openbmc/linux before this is merged?",
+      "revId": "100040e9ab3a592505f0ee9daeac8e7529db9c8e",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    }
+  ]
+}
