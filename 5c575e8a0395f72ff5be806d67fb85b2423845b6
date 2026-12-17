@@ -18,6 +18,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "f39dbeba_29471214",
+        "filename": "src/tests/nvidia-gpu/test_NvidiaDeviceInventoryMctpVdm.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 20,
+      "author": {
+        "id": 1002810
+      },
+      "writtenOn": "2026-12-17T08:14:51Z",
+      "side": 1,
+      "message": "Done. DecodeInventoryString and DecodeInventoryDeviceGuid now build their responses with buildInventoryResponse().",
+      "parentUuid": "f73cc2d5_b1325913",
+      "revId": "5c575e8a0395f72ff5be806d67fb85b2423845b6",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "38507934_5270946c",
@@ -35,6 +53,24 @@
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     },
     {
+      "unresolved": false,
+      "key": {
+        "uuid": "aa87e799_723e60db",
+        "filename": "src/tests/nvidia-gpu/test_NvidiaDeviceInventoryMctpVdm.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 44,
+      "author": {
+        "id": 1002810
+      },
+      "writtenOn": "2026-12-17T08:14:51Z",
+      "side": 1,
+      "message": "Done, both existing decode test cases use it now.",
+      "parentUuid": "38507934_5270946c",
+      "revId": "5c575e8a0395f72ff5be806d67fb85b2423845b6",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
       "unresolved": true,
       "key": {
         "uuid": "ad33ded5_a616f309",
@@ -48,6 +84,24 @@
       "writtenOn": "2026-12-08T07:07:45Z",
       "side": 1,
       "message": "Can we make this function parameter so other test cases can use it?",
+      "revId": "5c575e8a0395f72ff5be806d67fb85b2423845b6",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": false,
+      "key": {
+        "uuid": "65bdd34a_5b19e6b1",
+        "filename": "src/tests/nvidia-gpu/test_NvidiaDeviceInventoryMctpVdm.cpp",
+        "patchSetId": 1
+      },
+      "lineNbr": 49,
+      "author": {
+        "id": 1002810
+      },
+      "writtenOn": "2026-12-17T08:14:51Z",
+      "side": 1,
+      "message": "Done",
+      "parentUuid": "ad33ded5_a616f309",
       "revId": "5c575e8a0395f72ff5be806d67fb85b2423845b6",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
