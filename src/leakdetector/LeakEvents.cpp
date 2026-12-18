@@ -8,6 +8,7 @@
 #include <sdbusplus/message/native_types.hpp>
 #include <xyz/openbmc_project/State/Leak/Detector/event.hpp>
 
+#include <exception>
 #include <tuple>
 
 PHOSPHOR_LOG2_USING;
@@ -28,14 +29,31 @@ auto Events::generateLeakEvent(sdbusplus::object_path detectorPath,
         auto pendingEvent = pendingEvents.find(eventName);
         if (pendingEvent != pendingEvents.end())
         {
-            co_await lg2::resolve(ctx, pendingEvent->second);
+            try
+            {
+                co_await lg2::resolve(ctx, pendingEvent->second);
+            }
+            catch (const std::exception& e)
+            {
+                error(
+                    "Failed to resolve pending leak event for {PATH}: {ERROR}",
+                    "PATH", detectorPath, "ERROR", e.what());
+            }
+            pendingEvents.erase(eventName);
 
             using DetectorNormal = sdbusplus::event::xyz::openbmc_project::
                 state::leak::Detector::LeakDetectedNormal;
-            co_await lg2::commit(ctx,
-                                 DetectorNormal("DETECTOR_NAME", detectorPath));
-
-            pendingEvents.erase(eventName);
+            try
+            {
+                co_await lg2::commit(
+                    ctx, DetectorNormal("DETECTOR_NAME", detectorPath));
+            }
+            catch (const std::exception& e)
+            {
+                error(
+                    "Failed to generate normal leak event for {PATH}: {ERROR}",
+                    "PATH", detectorPath, "ERROR", e.what());
+            }
         }
         co_return;
     }
@@ -44,21 +62,29 @@ auto Events::generateLeakEvent(sdbusplus::object_path detectorPath,
         sdbusplus::error::xyz::openbmc_project::state::leak::Detector;
     sdbusplus::object_path eventPath{};
 
-    if (level == config::DetectorLevel::critical)
+    try
     {
-        eventPath = co_await lg2::commit(
-            ctx,
-            error_intf::LeakDetectedCritical("DETECTOR_NAME", detectorPath));
-        error("Critical leak detected for {PATH}", "PATH", detectorPath);
+        if (level == config::DetectorLevel::critical)
+        {
+            eventPath =
+                co_await lg2::commit(ctx, error_intf::LeakDetectedCritical(
+                                              "DETECTOR_NAME", detectorPath));
+            error("Critical leak detected for {PATH}", "PATH", detectorPath);
+        }
+        else
+        {
+            eventPath = co_await lg2::commit(
+                ctx,
+                error_intf::LeakDetectedWarning("DETECTOR_NAME", detectorPath));
+            warning("Warning leak detected for {PATH}", "PATH", detectorPath);
+        }
+        pendingEvents[eventName] = eventPath;
     }
-    else
+    catch (const std::exception& e)
     {
-        eventPath = co_await lg2::commit(
-            ctx,
-            error_intf::LeakDetectedWarning("DETECTOR_NAME", detectorPath));
-        warning("Warning leak detected for {PATH}", "PATH", detectorPath);
+        error("Failed to generate leak event for {PATH}: {ERROR}", "PATH",
+              detectorPath, "ERROR", e.what());
     }
-    pendingEvents[eventName] = eventPath;
 }
 
 } // namespace leak
