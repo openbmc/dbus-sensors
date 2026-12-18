@@ -26,6 +26,30 @@
     {
       "unresolved": true,
       "key": {
+        "uuid": "b8f82d21_0d63701e",
+        "filename": "/COMMIT_MSG",
+        "patchSetId": 13
+      },
+      "lineNbr": 48,
+      "author": {
+        "id": 1002462
+      },
+      "writtenOn": "2026-12-18T09:33:10Z",
+      "side": 1,
+      "message": "Yes, the voltage sensor is expected. It was added in https://gerrit.openbmc.org/c/openbmc/dbus-sensors/+/89675 and reports the raw ADC reading of the leak-detection cable, which is useful for trending and thresholds.\n\nFor the naming, I\u0027d like to follow what the vr-sma-sensors series (EM 95094, dbus-sensors 94065) does for the other SMA sensors. My proposal is to add a LeakSensors list of {Id, Name} to the NvidiaMctpVdmSma record, and name the objects from that entry instead of the hardcoded _LEAKDETECTOR_\u003cid\u003e:\n\ndetector: \u003cdevice\u003e_\u003cName\u003e\nvoltage reading: \u003cdevice\u003e_\u003cName\u003e_VOLT\n\nI\u0027d do that as a follow-up change on top of that series and keep this change focused on the Leak.Detector interface. Does that work for you?\n\n@liuer@nvidia.com, does a LeakSensors list fit with your plans for the SMA record? Since 94199 and 94200 touch the same sensor, I\u0027d like to agree on the order with you.",
+      "parentUuid": "614f0d9a_0c5ecdc3",
+      "range": {
+        "startLine": 43,
+        "startChar": 0,
+        "endLine": 48,
+        "endChar": 76
+      },
+      "revId": "2fd36ebeea4a7a26b95f1ecaa03816a723c84065",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
         "uuid": "c3eb3e2a_f7344449",
         "filename": "/COMMIT_MSG",
         "patchSetId": 13
