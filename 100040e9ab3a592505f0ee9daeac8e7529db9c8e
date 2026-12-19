@@ -16,6 +16,24 @@
       "message": "@andrew@codeconstruct.com.au @tan@siewert.io - Do you want to backport this to openbmc/linux before this is merged?",
       "revId": "100040e9ab3a592505f0ee9daeac8e7529db9c8e",
       "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
+    },
+    {
+      "unresolved": true,
+      "key": {
+        "uuid": "c7d9a927_df60eddf",
+        "filename": "/PATCHSET_LEVEL",
+        "patchSetId": 9
+      },
+      "lineNbr": 0,
+      "author": {
+        "id": 1002321
+      },
+      "writtenOn": "2026-12-19T15:58:21Z",
+      "side": 1,
+      "message": "@jitendra.kumarx.tripathy@intel.com or @dawid.glazik@intel.com, please send a backport patchset as described in https://github.com/openbmc/docs/blob/master/kernel-development.md#tldr first. Once merged we can go ahead with it",
+      "parentUuid": "fac289e4_c39b12e7",
+      "revId": "100040e9ab3a592505f0ee9daeac8e7529db9c8e",
+      "serverId": "adbd0a64-1f21-4d83-b585-671fe73cb6e4"
     }
   ]
 }
