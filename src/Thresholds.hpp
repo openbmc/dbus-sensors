@@ -48,6 +48,9 @@ struct Threshold
     double value;
     double hysteresis;
     bool writeable;
+    // Optional hwmon attribute the value is derived from, as a percentage
+    std::string thresholdLabel;
+    double thresholdPercent = 100.0;
 
     bool operator==(const Threshold& rhs) const
     {
