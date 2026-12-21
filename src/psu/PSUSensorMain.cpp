@@ -286,6 +286,51 @@ void checkGroupEvent(const std::string& directory,
     groupEventPathList["FanFault"] = pathList;
 }
 
+// {ThresholdLabel, hwmon attribute suffix holding its value}
+constexpr auto thresholdLabelToHwmonItem =
+    std::to_array<std::pair<std::string_view, std::string_view>>({
+        {"iout_oc_warn_limit", "max"},
+    });
+
+// Fill in thresholds whose value is derived from another hwmon attribute,
+// falling back to the configured Value if the attribute can't be read.
+// sensorScale must be non-zero; it converts the raw attribute to sensor units.
+static void resolveLabelThresholds(
+    std::vector<thresholds::Threshold>& sensorThresholds,
+    const std::filesystem::path& sensorPath, double sensorScale)
+{
+    auto fileParts = splitFileName(sensorPath);
+    for (thresholds::Threshold& threshold : sensorThresholds)
+    {
+        if (threshold.thresholdLabel.empty())
+        {
+            continue;
+        }
+        const auto* item = std::ranges::find_if(
+            thresholdLabelToHwmonItem, [&threshold](const auto& entry) {
+                return entry.first == threshold.thresholdLabel;
+            });
+        if (fileParts && item != thresholdLabelToHwmonItem.end())
+        {
+            std::filesystem::path attrPath =
+                sensorPath.parent_path() /
+                std::format("{}{}_{}", std::get<0>(*fileParts),
+                            std::get<1>(*fileParts), item->second);
+            if (auto val = readFile(attrPath.string(), sensorScale))
+            {
+                threshold.value = *val * threshold.thresholdPercent / 100.0;
+                continue;
+            }
+        }
+        lg2::error("Unable to resolve threshold '{LABEL}' for '{PATH}'",
+                   "LABEL", threshold.thresholdLabel, "PATH",
+                   sensorPath.string());
+    }
+    std::erase_if(sensorThresholds, [](const thresholds::Threshold& t) {
+        return std::isnan(t.value);
+    });
+}
+
 // Function checkEventLimits will check all the psu related xxx_input attributes
 // in sysfs to see if xxx_crit_alarm xxx_lcrit_alarm xxx_max_alarm
 // xxx_min_alarm exist, then store the existing paths of the alarm attributes
@@ -1066,6 +1111,7 @@ static void createSensorsCallback(
                     continue;
                 }
             }
+            resolveLabelThresholds(sensorThresholds, sensorPath, factor);
 
             lg2::debug("Sensor properties - Name: {NAME}, Scale: {SCALE}, "
                        "Min: {MIN}, Max: {MAX}, Offset: {OFFSET}",
