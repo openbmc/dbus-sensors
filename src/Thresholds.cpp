@@ -16,6 +16,7 @@
 
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -255,6 +256,20 @@ static std::vector<ChangeParam> checkThresholds(Sensor* sensor, double value)
     std::vector<ChangeParam> thresholdChanges;
     if (sensor->thresholds.empty())
     {
+        return thresholdChanges;
+    }
+
+    // A nan reading means the sensor has no value. It is neither above nor
+    // below any threshold, so the checks below would keep each alarm in its
+    // last state, and a shutdown alarm raised before the reading was lost
+    // would stay asserted. Clear every alarm instead, as Sensor::updateValue()
+    // already does when the power state makes the reading invalid.
+    if (std::isnan(value))
+    {
+        for (const auto& threshold : sensor->thresholds)
+        {
+            thresholdChanges.emplace_back(threshold, false, value);
+        }
         return thresholdChanges;
     }
 
