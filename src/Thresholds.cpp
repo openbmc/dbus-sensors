@@ -16,6 +16,7 @@
 
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstddef>
 #include <cstdint>
 #include <limits>
@@ -104,11 +105,35 @@ bool parseThresholdsFromConfig(
                 std::visit(VariantToDoubleVisitor(), hysteresisFind->second);
         }
 
+        std::string thresholdLabel;
+        auto thresholdLabelFind = cfg.find("ThresholdLabel");
+        if (thresholdLabelFind != cfg.end())
+        {
+            thresholdLabel = std::visit(VariantToStringVisitor(),
+                                        thresholdLabelFind->second);
+        }
+
+        double thresholdPercent = 100.0;
+        auto thresholdPercentFind = cfg.find("ThresholdPercent");
+        if (thresholdPercentFind != cfg.end())
+        {
+            thresholdPercent = std::visit(VariantToDoubleVisitor(),
+                                          thresholdPercentFind->second);
+            if (!std::isfinite(thresholdPercent) || thresholdPercent <= 0.0 ||
+                thresholdPercent > 100.0)
+            {
+                lg2::error(
+                    "Invalid ThresholdPercent on configuration interface: '{INTERFACE}'",
+                    "INTERFACE", intf);
+                return false;
+            }
+        }
+
         auto directionFind = cfg.find("Direction");
         auto severityFind = cfg.find("Severity");
         auto valueFind = cfg.find("Value");
-        if (valueFind == cfg.end() || severityFind == cfg.end() ||
-            directionFind == cfg.end())
+        if ((valueFind == cfg.end() && thresholdLabel.empty()) ||
+            severityFind == cfg.end() || directionFind == cfg.end())
         {
             lg2::error(
                 "Malformed threshold on configuration interface: '{INTERFACE}'",
@@ -128,9 +153,17 @@ bool parseThresholdsFromConfig(
         {
             continue;
         }
-        double val = std::visit(VariantToDoubleVisitor(), valueFind->second);
+        // Without Value, the sensor implementation must resolve thresholdLabel
+        double val = std::numeric_limits<double>::quiet_NaN();
+        if (valueFind != cfg.end())
+        {
+            val = std::visit(VariantToDoubleVisitor(), valueFind->second);
+        }
 
-        thresholdVector.emplace_back(level, direction, val, hysteresis);
+        Threshold& threshold =
+            thresholdVector.emplace_back(level, direction, val, hysteresis);
+        threshold.thresholdLabel = std::move(thresholdLabel);
+        threshold.thresholdPercent = thresholdPercent;
     }
     return true;
 }
