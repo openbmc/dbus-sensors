@@ -123,6 +123,7 @@ static constexpr auto sensorTypes = std::to_array<
     {"MP2856", I2CDeviceType{"mp2856", true}},
     {"MP2857", I2CDeviceType{"mp2857", true}},
     {"MP2869", I2CDeviceType{"mp2869", true}},
+    {"MP2888", I2CDeviceType{"mp2888", true}},
     {"MP2925", I2CDeviceType{"mp2925", true}},
     {"MP2929", I2CDeviceType{"mp2929", true}},
     {"MP2971", I2CDeviceType{"mp2971", true}},
