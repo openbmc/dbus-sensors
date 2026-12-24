@@ -21,6 +21,7 @@
 #include <gpiod.hpp>
 #include <phosphor-logging/lg2.hpp>
 
+#include <algorithm>
 #include <chrono>
 #include <memory>
 #include <stdexcept>
@@ -40,6 +41,7 @@ PresenceGpio::PresenceGpio(const std::string& deviceType,
         lg2::error("Error requesting gpio: '{NAME}'", "NAME", gpioName);
         throw std::runtime_error("Failed to find GPIO " + gpioName);
     }
+    deviceNames.push_back(deviceName);
 }
 
 PresenceGpio::~PresenceGpio()
@@ -47,16 +49,38 @@ PresenceGpio::~PresenceGpio()
     gpioLine.release();
 }
 
-void PresenceGpio::updateAndTracePresence(int newValue)
+void PresenceGpio::addDevice(const std::string& name)
 {
-    status = (newValue != 0);
+    if (std::find(deviceNames.begin(), deviceNames.end(), name) !=
+        deviceNames.end())
+    {
+        return; // already registered, e.g. on rescan
+    }
+    deviceNames.push_back(name);
+    // report the current state to the newly joined sensor
     if (status)
     {
-        logPresent(deviceName);
+        logPresent(name);
     }
     else
     {
-        logRemoved(deviceName);
+        logRemoved(name);
+    }
+}
+
+void PresenceGpio::updateAndTracePresence(int newValue)
+{
+    status = (newValue != 0);
+    for (const auto& name : deviceNames)
+    {
+        if (status)
+        {
+            logPresent(name);
+        }
+        else
+        {
+            logRemoved(name);
+        }
     }
 }
 

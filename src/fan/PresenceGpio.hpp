@@ -8,6 +8,7 @@
 
 #include <memory>
 #include <string>
+#include <vector>
 
 class PresenceGpio
 {
@@ -24,12 +25,17 @@ class PresenceGpio
         return status;
     }
 
+    // Register another sensor sharing this GPIO so it also gets
+    // inserted/removed logs
+    void addDevice(const std::string& name);
+
   protected:
     gpiod::line gpioLine;
     bool status = false;
     std::string deviceType;
     std::string deviceName;
     std::string gpioName;
+    std::vector<std::string> deviceNames;
 
     void logPresent(const std::string& device)
     {

@@ -473,6 +473,7 @@ void createSensors(
                             if (p)
                             {
                                 presenceGpio = p;
+                                presenceGpio->addDevice(sensorName);
                             }
                         }
                         if (!presenceGpio)
